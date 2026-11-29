@@ -81,8 +81,6 @@ In chat, `!lb` shows this month's top 5, `!lb all` the all-time top 5 and `!lb <
 
 ## Chat commands
 
-![All chat commands](images/screenshots/commands.png)
-
 | Command | Alias | What it does | Who |
 | --- | --- | --- | --- |
 | `!guess 1:23.456` | `!g` | Guess the streamer's next personal best on the current map | everyone |
