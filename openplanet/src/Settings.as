@@ -10,6 +10,33 @@ bool Setting_EnableMaps = true;
 [Setting category="Info" name="Send Room to WheelGPT" description="Enables sending your current room to WheelGPT. Your Twitch Viewers can use !room to get your current room." ]
 bool Setting_EnableRooms = true;
 
+[Setting category="Block Vote" name="Enable Block Vote" description="Shows the Block Vote window in the map editor: pick a random block, or let your Twitch viewers vote on the next block in a Twitch poll."]
+bool Setting_BlockVote_Enabled = true;
+
+[Setting category="Block Vote" name="Show window" description="Show the Block Vote window while you are in the editor. Also toggled in the Openplanet menu."]
+bool Setting_BlockVote_ShowWindow = true;
+
+[Setting category="Block Vote" name="Show on-screen overlay" description="Shows the candidates, the live votes and the winner on screen, so your viewers see them on stream."]
+bool Setting_BlockVote_ShowOverlay = true;
+
+[Setting category="Block Vote" name="Number of blocks" min=2 max=5 description="How many blocks are rolled for a vote (Twitch polls allow at most 5)."]
+int Setting_BlockVote_Options = 4;
+
+[Setting category="Block Vote" name="Vote duration (seconds)" min=15 max=300]
+int Setting_BlockVote_Duration = 60;
+
+[Setting category="Block Vote" name="Preshow per block (seconds)" min=1 max=10 description="After rolling, each candidate is put on your cursor for this long, so viewers see the block in your map."]
+int Setting_BlockVote_PreshowSeconds = 3;
+
+[Setting category="Block Vote" name="Auto-select winner" description="Off: you apply the winner yourself. When idle: the winner is selected as soon as you are not placing, dragging or testing. Always: right away."]
+BlockVoteAutoSelect Setting_BlockVote_AutoSelect = BlockVoteAutoSelect::WhenIdle;
+
+[Setting category="Block Vote" name="Apply winner key" description="Selects the winning block while a pick is pending."]
+VirtualKey Setting_BlockVote_ApplyKey = VirtualKey::F6;
+
+[Setting hidden]
+string Setting_BlockVote_ExcludedCategories = "";
+
 [Setting category="Dev" name="Debug Mode" description="Enables additional debug output in the console."]
 bool Setting_DebugMode = false;
 

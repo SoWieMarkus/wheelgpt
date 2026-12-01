@@ -24,6 +24,7 @@ import (
 	"github.com/SoWieMarkus/gokit/sqlite"
 
 	"github.com/SoWieMarkus/wheelgpt/internal/auth"
+	"github.com/SoWieMarkus/wheelgpt/internal/blockvote"
 	"github.com/SoWieMarkus/wheelgpt/internal/bot"
 	"github.com/SoWieMarkus/wheelgpt/internal/channel"
 	"github.com/SoWieMarkus/wheelgpt/internal/eventsub"
@@ -31,6 +32,7 @@ import (
 	"github.com/SoWieMarkus/wheelgpt/internal/ingame"
 	"github.com/SoWieMarkus/wheelgpt/internal/leaderboard"
 	"github.com/SoWieMarkus/wheelgpt/internal/platform/metrics"
+	"github.com/SoWieMarkus/wheelgpt/internal/platform/secretbox"
 	"github.com/SoWieMarkus/wheelgpt/internal/platform/store"
 	"github.com/SoWieMarkus/wheelgpt/internal/platform/tmx"
 	"github.com/SoWieMarkus/wheelgpt/internal/platform/twitch"
@@ -111,6 +113,9 @@ func Run(version string) error {
 		return jobs.Every(ctx, time.Hour, "purge sessions", c.auth.PurgeExpiredSessions)
 	})
 	g.Go(func() error {
+		return jobs.Every(ctx, 10*time.Second, "block vote sweep", c.blockVotes.Sweep)
+	})
+	g.Go(func() error {
 		err := server.Shutdown(ctx, shutdownTimeout, apiServer, metricsServer)
 		// Pending PB announcements are sent right away.
 		c.bot.Stop()
@@ -125,21 +130,25 @@ type externals struct {
 	twitch *twitch.Client // nil if Twitch is not configured
 	tmx    ingame.TMX
 	sender bot.Sender // nil: Helix with the bot account, or logging only
+	// polls replaces Twitch for block votes (tests). Nil: Twitch, or a
+	// simulation in dev mode without Twitch.
+	polls blockvote.Twitch
 }
 
 // components are the wired parts Run needs besides the router.
 type components struct {
-	router    http.Handler
-	auth      *auth.Service
-	bot       *bot.Bot
-	ingame    *ingame.Service
-	channels  *channel.Service
-	plugin    *plugin.Service
-	chRepo    *channel.SQLRepository
-	subs      *eventsub.Manager
-	twitch    *twitch.Client
-	botUserID *atomic.Value
-	cfg       Config
+	router     http.Handler
+	auth       *auth.Service
+	bot        *bot.Bot
+	ingame     *ingame.Service
+	channels   *channel.Service
+	plugin     *plugin.Service
+	blockVotes *blockvote.Service
+	chRepo     *channel.SQLRepository
+	subs       *eventsub.Manager
+	twitch     *twitch.Client
+	botUserID  *atomic.Value
+	cfg        Config
 }
 
 // build wires repositories, services and handlers.
@@ -181,6 +190,11 @@ func build(cfg Config, version string, st *store.Store, m *metrics.Metrics, ext 
 		Sender: sender, Recorder: m, PublicURL: cfg.PublicOrigin(),
 	})
 
+	blockVotes, pollGrants, err := buildBlockVotes(cfg, st, ext, channels, b, m)
+	if err != nil {
+		return components{}, err
+	}
+
 	var oauth auth.OAuth
 	if ext.twitch != nil {
 		oauth = ext.twitch
@@ -188,6 +202,7 @@ func build(cfg Config, version string, st *store.Store, m *metrics.Metrics, ext 
 	authService := auth.NewService(auth.NewRepository(st), oauth, channels, m, auth.Config{
 		SessionTTL:  cfg.SessionTTL,
 		BotUsername: cfg.BotUsername,
+		PollGrants:  pollGrants,
 		OnBotAuthorized: func(id string) {
 			botUserID.Store(id)
 			go func() {
@@ -200,12 +215,13 @@ func build(cfg Config, version string, st *store.Store, m *metrics.Metrics, ext 
 		},
 	})
 	pluginService := plugin.NewService(plugin.NewRepository(st), channels, inGame, guesses, b, m,
-		plugin.Config{LegacySecret: cfg.LegacyJWTSecret})
+		plugin.Config{LegacySecret: cfg.LegacyJWTSecret, BlockVotes: blockVotes})
 
 	streamEvents := eventsub.NewEvents(channels, chRepo, inGame, b, getBotID)
 	events := eventsub.NewHandler(cfg.EventSubSecret, streamEvents)
 	events.OnMessage = m.EventSub
 
+	blockVoteHandler := blockvote.NewHandler(blockVotes, plugin.ChannelID)
 	router, err := newRouter(routerConfig{
 		version:           version,
 		publicOrigin:      cfg.PublicOrigin(),
@@ -220,17 +236,49 @@ func build(cfg Config, version string, st *store.Store, m *metrics.Metrics, ext 
 		channel:     channel.NewHandler(channels, streamEvents, channel.HandlerConfig{DevMode: cfg.DevMode, ChatEvents: cfg.EventSubSync}),
 		ingame:      ingame.NewHandler(inGame, channels),
 		leaderboard: leaderboard.NewHandler(boards, channels),
-		plugin:      plugin.NewHandler(pluginService, plugin.HandlerConfig{RateLimit: cfg.PluginRateLimit}),
-		bot:         bot.NewHandler(b),
-		eventsub:    events,
+		plugin: plugin.NewHandler(pluginService, plugin.HandlerConfig{
+			RateLimit: cfg.PluginRateLimit,
+			Routes:    blockVoteHandler.MountPlugin,
+		}),
+		blockVote: blockVoteHandler,
+		bot:       bot.NewHandler(b),
+		eventsub:  events,
 	})
 	if err != nil {
 		return components{}, err
 	}
 	return components{
 		router: router, auth: authService, bot: b, ingame: inGame, channels: channels, plugin: pluginService,
-		chRepo: chRepo, subs: subs, twitch: ext.twitch, botUserID: botUserID, cfg: cfg,
+		blockVotes: blockVotes,
+		chRepo:     chRepo, subs: subs, twitch: ext.twitch, botUserID: botUserID, cfg: cfg,
 	}, nil
+}
+
+// buildBlockVotes wires block votes. They need Twitch and an encryption key
+// for the stored tokens; dev mode without Twitch simulates the polls.
+func buildBlockVotes(cfg Config, st *store.Store, ext externals, channels *channel.Service, b *bot.Bot, m *metrics.Metrics) (*blockvote.Service, auth.PollGrants, error) {
+	var box *secretbox.Box
+	if cfg.TokenEncryptionKey != "" {
+		var err error
+		if box, err = secretbox.New(cfg.TokenEncryptionKey); err != nil {
+			return nil, nil, err
+		}
+	}
+	var tw blockvote.Twitch
+	simulated := false
+	switch {
+	case ext.polls != nil:
+		tw = ext.polls
+	case ext.twitch != nil && box != nil:
+		tw = ext.twitch
+	case ext.twitch == nil && cfg.DevMode:
+		tw, simulated = blockvote.NewSimulatedTwitch(), true
+	}
+	svc := blockvote.NewService(blockvote.NewRepository(st, box), tw, channels, b, m, blockvote.Config{Simulated: simulated})
+	if tw == nil || simulated || box == nil {
+		return svc, nil, nil
+	}
+	return svc, svc, nil
 }
 
 // startup refreshes channel profiles and live status from Twitch and syncs

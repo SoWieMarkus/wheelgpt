@@ -89,6 +89,26 @@
                 }
             }
         },
+        "/auth/twitch/block-vote": {
+            "get": {
+                "description": "Browser redirect to Twitch. Logs in like /auth/twitch and additionally requests channel:manage:polls, so WheelGPT can create the polls of block votes. The token is stored encrypted until you disconnect Block Vote.",
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Connect Block Vote",
+                "responses": {
+                    "302": {
+                        "description": "Found"
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.Problem"
+                        }
+                    }
+                }
+            }
+        },
         "/auth/twitch/callback": {
             "get": {
                 "tags": [
@@ -491,6 +511,48 @@
                 }
             }
         },
+        "/me/block-vote": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "me"
+                ],
+                "summary": "Block Vote connection",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/blockvote.GrantResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.Problem"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "tags": [
+                    "me"
+                ],
+                "summary": "Disconnect Block Vote",
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.Problem"
+                        }
+                    }
+                }
+            }
+        },
         "/me/bot-connection": {
             "put": {
                 "description": "If Twitch refuses, chatSubscription is needs_authorization: log in again to grant channel:bot or make the bot a moderator.",
@@ -705,6 +767,130 @@
                     },
                     "401": {
                         "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.Problem"
+                        }
+                    }
+                }
+            }
+        },
+        "/plugin/block-vote": {
+            "get": {
+                "security": [
+                    {
+                        "PluginToken": []
+                    }
+                ],
+                "description": "The latest block vote of the channel, synced with its Twitch poll. Poll this while a vote runs.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "plugin"
+                ],
+                "summary": "Current block vote",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/blockvote.CurrentResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.Problem"
+                        }
+                    }
+                }
+            }
+        },
+        "/plugin/block-vote/cancel": {
+            "post": {
+                "security": [
+                    {
+                        "PluginToken": []
+                    }
+                ],
+                "tags": [
+                    "plugin"
+                ],
+                "summary": "Cancel the block vote",
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.Problem"
+                        }
+                    },
+                    "404": {
+                        "description": "no vote is running",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.Problem"
+                        }
+                    }
+                }
+            }
+        },
+        "/plugin/block-vote/rounds": {
+            "post": {
+                "security": [
+                    {
+                        "PluginToken": []
+                    }
+                ],
+                "description": "Starts a native Twitch poll with the blocks the plugin rolled. Needs the Block Vote connection on the dashboard, Affiliate or Partner, and a live stream.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "plugin"
+                ],
+                "summary": "Start a block vote",
+                "parameters": [
+                    {
+                        "description": "options",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/blockvote.StartBody"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/blockvote.RoundResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.Problem"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.Problem"
+                        }
+                    },
+                    "403": {
+                        "description": "missing permission or not an affiliate",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.Problem"
+                        }
+                    },
+                    "409": {
+                        "description": "offline, a vote is running or Twitch rejected the poll",
                         "schema": {
                             "$ref": "#/definitions/httpx.Problem"
                         }
@@ -1014,6 +1200,154 @@
         }
     },
     "definitions": {
+        "blockvote.CurrentResponse": {
+            "type": "object",
+            "required": [
+                "status"
+            ],
+            "properties": {
+                "round": {
+                    "$ref": "#/definitions/blockvote.RoundResponse"
+                },
+                "status": {
+                    "description": "ready | missing_scope | not_affiliate | unavailable",
+                    "type": "string",
+                    "example": "ready"
+                }
+            }
+        },
+        "blockvote.GrantResponse": {
+            "type": "object",
+            "required": [
+                "broadcasterType",
+                "connected",
+                "status"
+            ],
+            "properties": {
+                "broadcasterType": {
+                    "type": "string",
+                    "example": "affiliate"
+                },
+                "connected": {
+                    "type": "boolean"
+                },
+                "status": {
+                    "description": "ready | missing_scope | not_affiliate | unavailable",
+                    "type": "string",
+                    "example": "ready"
+                }
+            }
+        },
+        "blockvote.OptionBody": {
+            "type": "object",
+            "required": [
+                "id",
+                "name"
+            ],
+            "properties": {
+                "id": {
+                    "description": "Block model name in the editor.",
+                    "type": "string",
+                    "maxLength": 200,
+                    "example": "RoadTechStraight"
+                },
+                "name": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "example": "RoadTechStraight"
+                }
+            }
+        },
+        "blockvote.OptionResponse": {
+            "type": "object",
+            "required": [
+                "id",
+                "name",
+                "votes"
+            ],
+            "properties": {
+                "id": {
+                    "type": "string",
+                    "example": "RoadTechStraight"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "RoadTechStraight"
+                },
+                "votes": {
+                    "type": "integer",
+                    "example": 7
+                }
+            }
+        },
+        "blockvote.RoundResponse": {
+            "type": "object",
+            "required": [
+                "endsAt",
+                "id",
+                "options",
+                "remainingMs",
+                "state",
+                "totalVotes"
+            ],
+            "properties": {
+                "endsAt": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer",
+                    "example": 3
+                },
+                "options": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/blockvote.OptionResponse"
+                    }
+                },
+                "remainingMs": {
+                    "description": "Milliseconds until the poll ends, 0 once it is over. Independent of\nthe clock of the caller.",
+                    "type": "integer",
+                    "example": 42000
+                },
+                "state": {
+                    "description": "running | finished | cancelled",
+                    "type": "string",
+                    "example": "running"
+                },
+                "totalVotes": {
+                    "type": "integer",
+                    "example": 12
+                },
+                "winner": {
+                    "description": "Index of the picked option once finished.",
+                    "type": "integer",
+                    "example": 1
+                }
+            }
+        },
+        "blockvote.StartBody": {
+            "type": "object",
+            "required": [
+                "durationSeconds",
+                "options"
+            ],
+            "properties": {
+                "durationSeconds": {
+                    "type": "integer",
+                    "maximum": 300,
+                    "minimum": 15,
+                    "example": 60
+                },
+                "options": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "minItems": 2,
+                    "items": {
+                        "$ref": "#/definitions/blockvote.OptionBody"
+                    }
+                }
+            }
+        },
         "bot.CommandResponse": {
             "type": "object",
             "required": [
@@ -1615,6 +1949,7 @@
             "type": "object",
             "required": [
                 "accepting",
+                "blockVote",
                 "botEnabled",
                 "channelId",
                 "legacyToken",
@@ -1624,6 +1959,11 @@
                 "accepting": {
                     "description": "Whether map, room and PB data is accepted right now (stream is live).",
                     "type": "boolean"
+                },
+                "blockVote": {
+                    "description": "Whether block votes can run: ready | missing_scope | not_affiliate | unavailable",
+                    "type": "string",
+                    "example": "ready"
                 },
                 "botEnabled": {
                     "type": "boolean"

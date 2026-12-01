@@ -223,6 +223,28 @@ export const fr: Messages = {
     createNewToken: "Créer un nouveau token",
     createToken: "Créer un token",
 
+    blockVoteTitle: "Block Vote",
+    blockVoteIntro:
+      "Laisse le chat choisir le prochain bloc dans l'éditeur. Le plugin tire quelques blocs au hasard, les montre en stream et lance un sondage Twitch. Le gagnant arrive sur ton curseur.",
+    blockVoteStatus: {
+      ready: "Prêt : lance un vote depuis le plugin dans l'éditeur",
+      missing_scope: "Il manque l'autorisation de créer des sondages",
+      not_affiliate: "Les sondages Twitch sont réservés aux Affiliés et Partenaires",
+      unavailable: "Non disponible sur ce serveur",
+    } as Record<string, string>,
+    blockVoteConnectedTitle: "Block Vote est connecté",
+    blockVoteConnected: "Ouvre l'éditeur et la fenêtre WheelGPT Block Vote dans Openplanet.",
+    blockVoteNeedsPermissionTitle: "Encore une autorisation",
+    blockVoteNeedsPermission:
+      "WheelGPT doit pouvoir créer des sondages sur ta chaîne. Connecte Block Vote une fois : Twitch te demande d'autoriser « Gérer les sondages ». Le jeton est stocké chiffré, utilisé uniquement pour les votes de blocs, et tu peux le déconnecter à tout moment.",
+    blockVoteNotAffiliate:
+      "Twitch ne propose les sondages qu'aux Affiliés et Partenaires. Une fois que tu l'es, reconnecte-toi pour que WheelGPT le sache.",
+    blockVoteUnavailable:
+      "L'opérateur de ce serveur WheelGPT n'a pas activé les votes de blocs. Le bouton de bloc aléatoire du plugin fonctionne quand même.",
+    blockVoteConnect: "Connecter Block Vote",
+    blockVoteReconnect: "Reconnecter",
+    blockVoteDisconnect: "Déconnecter Block Vote",
+
     settingsTitle: "Prédictions",
     settingsIntro: "Comment le jeu de prédictions fonctionne sur ta chaîne.",
     delay: "Délai d'annonce",

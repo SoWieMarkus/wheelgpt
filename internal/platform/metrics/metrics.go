@@ -24,6 +24,7 @@ type Metrics struct {
 	chatSent       *prometheus.CounterVec
 	twitchFailures *prometheus.CounterVec
 	channelFailure *prometheus.GaugeVec
+	blockVotes     *prometheus.CounterVec
 }
 
 // New registers all collectors on a fresh registry. db may be nil (tests).
@@ -62,11 +63,15 @@ func New(version string, db *sql.DB) *Metrics {
 			Namespace: namespace, Subsystem: "twitch", Name: "channel_last_failure_timestamp_seconds",
 			Help: "Unix time of the last failed Twitch API request about a channel.",
 		}, []string{"channel_id"}),
+		blockVotes: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Namespace: namespace, Name: "block_votes_total",
+			Help: "Block votes by outcome (started, finished, cancelled, create_failed).",
+		}, []string{"outcome"}),
 	}
 
 	m.MustRegister(
 		m.logins, m.commands, m.personalBests, m.guesses,
-		m.eventsub, m.chatSent, m.twitchFailures, m.channelFailure,
+		m.eventsub, m.chatSent, m.twitchFailures, m.channelFailure, m.blockVotes,
 	)
 	return m
 }
@@ -75,6 +80,7 @@ func (m *Metrics) Login(outcome string)        { m.logins.WithLabelValues(outcom
 func (m *Metrics) Command(name string)         { m.commands.WithLabelValues(name).Inc() }
 func (m *Metrics) PersonalBest(outcome string) { m.personalBests.WithLabelValues(outcome).Inc() }
 func (m *Metrics) Guess()                      { m.guesses.Inc() }
+func (m *Metrics) BlockVote(outcome string)    { m.blockVotes.WithLabelValues(outcome).Inc() }
 func (m *Metrics) ChatMessage(outcome string)  { m.chatSent.WithLabelValues(outcome).Inc() }
 
 // TwitchFailure counts a failed Twitch API request and, when it was about a

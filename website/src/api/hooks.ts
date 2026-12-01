@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ApiError, api, query } from "./client";
 import type {
+  BlockVoteGrant,
   BotConnection,
   Channel,
   Command,
@@ -22,6 +23,7 @@ import type {
 export const keys = {
   me: ["me"] as const,
   token: ["me", "plugin-token"] as const,
+  blockVote: ["me", "block-vote"] as const,
   commands: ["commands"] as const,
   stats: ["stats"] as const,
   channels: ["channels"] as const,
@@ -118,6 +120,21 @@ export function useCreatePluginToken() {
   return useMutation({
     mutationFn: () => api<TokenCreated>("/me/plugin-token", { method: "POST" }),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.token }),
+  });
+}
+
+export function useBlockVote() {
+  return useQuery({
+    queryKey: keys.blockVote,
+    queryFn: () => api<BlockVoteGrant>("/me/block-vote"),
+  });
+}
+
+export function useDisconnectBlockVote() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<undefined>("/me/block-vote", { method: "DELETE" }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.blockVote }),
   });
 }
 

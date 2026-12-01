@@ -176,6 +176,52 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/auth/twitch/block-vote": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Connect Block Vote
+     * @description Browser redirect to Twitch. Logs in like /auth/twitch and additionally requests channel:manage:polls, so WheelGPT can create the polls of block votes. The token is stored encrypted until you disconnect Block Vote.
+     */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Found */
+        302: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Service Unavailable */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "*/*": components["schemas"]["httpx.Problem"];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/auth/twitch/callback": {
     parameters: {
       query?: never;
@@ -662,6 +708,78 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/me/block-vote": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Block Vote connection */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["blockvote.GrantResponse"];
+          };
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["httpx.Problem"];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    /** Disconnect Block Vote */
+    delete: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description No Content */
+        204: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "*/*": components["schemas"]["httpx.Problem"];
+          };
+        };
+      };
+    };
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/me/bot-connection": {
     parameters: {
       query?: never;
@@ -988,6 +1106,186 @@ export interface paths {
         };
       };
     };
+    trace?: never;
+  };
+  "/plugin/block-vote": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Current block vote
+     * @description The latest block vote of the channel, synced with its Twitch poll. Poll this while a vote runs.
+     */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["blockvote.CurrentResponse"];
+          };
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["httpx.Problem"];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/plugin/block-vote/cancel": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Cancel the block vote */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description No Content */
+        204: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "*/*": components["schemas"]["httpx.Problem"];
+          };
+        };
+        /** @description no vote is running */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "*/*": components["schemas"]["httpx.Problem"];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/plugin/block-vote/rounds": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Start a block vote
+     * @description Starts a native Twitch poll with the blocks the plugin rolled. Needs the Block Vote connection on the dashboard, Affiliate or Partner, and a live stream.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      /** @description options */
+      requestBody: {
+        content: {
+          "application/json": components["schemas"]["blockvote.StartBody"];
+        };
+      };
+      responses: {
+        /** @description Created */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["blockvote.RoundResponse"];
+          };
+        };
+        /** @description Bad Request */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["httpx.Problem"];
+          };
+        };
+        /** @description Unauthorized */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["httpx.Problem"];
+          };
+        };
+        /** @description missing permission or not an affiliate */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["httpx.Problem"];
+          };
+        };
+        /** @description offline, a vote is running or Twitch rejected the poll */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["httpx.Problem"];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
     trace?: never;
   };
   "/plugin/map": {
@@ -1407,6 +1705,70 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    "blockvote.CurrentResponse": {
+      round?: components["schemas"]["blockvote.RoundResponse"];
+      /**
+       * @description ready | missing_scope | not_affiliate | unavailable
+       * @example ready
+       */
+      status: string;
+    };
+    "blockvote.GrantResponse": {
+      /** @example affiliate */
+      broadcasterType: string;
+      connected: boolean;
+      /**
+       * @description ready | missing_scope | not_affiliate | unavailable
+       * @example ready
+       */
+      status: string;
+    };
+    "blockvote.OptionBody": {
+      /**
+       * @description Block model name in the editor.
+       * @example RoadTechStraight
+       */
+      id: string;
+      /** @example RoadTechStraight */
+      name: string;
+    };
+    "blockvote.OptionResponse": {
+      /** @example RoadTechStraight */
+      id: string;
+      /** @example RoadTechStraight */
+      name: string;
+      /** @example 7 */
+      votes: number;
+    };
+    "blockvote.RoundResponse": {
+      endsAt: string;
+      /** @example 3 */
+      id: number;
+      options: components["schemas"]["blockvote.OptionResponse"][];
+      /**
+       * @description Milliseconds until the poll ends, 0 once it is over. Independent of
+       *     the clock of the caller.
+       * @example 42000
+       */
+      remainingMs: number;
+      /**
+       * @description running | finished | cancelled
+       * @example running
+       */
+      state: string;
+      /** @example 12 */
+      totalVotes: number;
+      /**
+       * @description Index of the picked option once finished.
+       * @example 1
+       */
+      winner?: number;
+    };
+    "blockvote.StartBody": {
+      /** @example 60 */
+      durationSeconds: number;
+      options: components["schemas"]["blockvote.OptionBody"][];
+    };
     "bot.CommandResponse": {
       /**
        * @description everyone, subscriber, vip, moderator or broadcaster
@@ -1646,6 +2008,11 @@ export interface components {
     "plugin.StatusResponse": {
       /** @description Whether map, room and PB data is accepted right now (stream is live). */
       accepting: boolean;
+      /**
+       * @description Whether block votes can run: ready | missing_scope | not_affiliate | unavailable
+       * @example ready
+       */
+      blockVote: string;
       botEnabled: boolean;
       /** @example 12345678 */
       channelId: string;

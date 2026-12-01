@@ -23,6 +23,9 @@ type HandlerConfig struct {
 	// RateLimit is the number of plugin requests per channel and minute.
 	// Zero disables the limit (tests).
 	RateLimit int
+	// Routes registers more routes in the authenticated /plugin group
+	// (block votes). May be nil.
+	Routes func(r chi.Router)
 }
 
 type Handler struct {
@@ -40,6 +43,9 @@ func currentCaller(r *http.Request) Caller {
 	c, _ := r.Context().Value(callerKey{}).(Caller)
 	return c
 }
+
+// ChannelID returns the channel of an authenticated plugin request.
+func ChannelID(r *http.Request) string { return currentCaller(r).ChannelID }
 
 // requirePlugin authenticates the plugin token. The old plugin sends the
 // token without "Bearer ", that is accepted too.
@@ -85,6 +91,9 @@ func (h *Handler) Mount(r chi.Router) {
 		r.Put("/room", h.putRoom)
 		r.Delete("/room", h.deleteRoom)
 		r.Post("/personal-bests", h.personalBest)
+		if h.cfg.Routes != nil {
+			h.cfg.Routes(r)
+		}
 	})
 }
 
@@ -114,7 +123,7 @@ func (h *Handler) status(w http.ResponseWriter, r *http.Request) {
 	}
 	httpx.JSON(w, http.StatusOK, StatusResponse{
 		ChannelID: st.Channel.ID, Login: st.Channel.Login, Accepting: st.Accepting,
-		BotEnabled: st.Channel.Bot.Enabled, LegacyToken: caller.Legacy,
+		BotEnabled: st.Channel.Bot.Enabled, LegacyToken: caller.Legacy, BlockVote: st.BlockVote,
 	})
 }
 
@@ -359,6 +368,8 @@ type StatusResponse struct {
 	BotEnabled bool `json:"botEnabled"`
 	// The request used a token of the old backend.
 	LegacyToken bool `json:"legacyToken"`
+	// Whether block votes can run: ready | missing_scope | not_affiliate | unavailable
+	BlockVote string `json:"blockVote" example:"ready"`
 }
 
 type PersonalBestBody struct {

@@ -51,6 +51,11 @@ type Config struct {
 	// BotUsername is the login of the bot account.
 	BotUsername string `env:"BOT_USERNAME" envDefault:"wheelgpt"`
 
+	// TokenEncryptionKey encrypts the Twitch tokens streamers grant for block
+	// votes (at least 32 random characters). Without it block votes are off.
+	// Changing it disconnects every Block Vote grant.
+	TokenEncryptionKey string `env:"TOKEN_ENCRYPTION_KEY"`
+
 	// LegacyJWTSecret verifies plugin tokens of the old backend. Remove it
 	// once every streamer created a new token.
 	LegacyJWTSecret string `env:"JWT_SECRET_CHANNEL"`
@@ -86,6 +91,9 @@ func (c Config) validate() error {
 	}
 	if n := len(c.EventSubSecret); c.TwitchEnabled() && (n < 10 || n > 100) {
 		errs = append(errs, errors.New("TWITCH_EVENTSUB_SECRET must be 10 to 100 characters"))
+	}
+	if n := len(c.TokenEncryptionKey); n > 0 && n < 32 {
+		errs = append(errs, errors.New("TOKEN_ENCRYPTION_KEY must be at least 32 characters"))
 	}
 	if c.EventSubSync && (!c.TwitchEnabled() || !c.SecureCookies()) {
 		errs = append(errs, errors.New("EVENTSUB_SYNC needs Twitch credentials and an https PUBLIC_URL"))

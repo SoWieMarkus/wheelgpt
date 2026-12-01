@@ -76,3 +76,6 @@ export function query(params: Record<string, string | number | boolean | undefin
 export function loginUrl(returnTo = "/dashboard"): string {
   return `/api/v1/auth/twitch?returnTo=${encodeURIComponent(returnTo)}`;
 }
+
+/** Twitch login that also grants the poll permission for block votes. */
+export const blockVoteConnectUrl = "/api/v1/auth/twitch/block-vote";

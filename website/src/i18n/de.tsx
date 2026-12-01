@@ -224,6 +224,28 @@ export const de: Messages = {
     createNewToken: "Neuen Token erstellen",
     createToken: "Token erstellen",
 
+    blockVoteTitle: "Block Vote",
+    blockVoteIntro:
+      "Lass den Chat den nächsten Block im Editor wählen. Das Plugin würfelt ein paar Blöcke, zeigt sie im Stream und startet eine Twitch-Umfrage. Der Gewinner landet auf deinem Cursor.",
+    blockVoteStatus: {
+      ready: "Bereit: starte eine Abstimmung im Plugin im Editor",
+      missing_scope: "Braucht die Berechtigung für Umfragen",
+      not_affiliate: "Twitch-Umfragen gibt es nur für Affiliates und Partner",
+      unavailable: "Auf diesem Server nicht verfügbar",
+    } as Record<string, string>,
+    blockVoteConnectedTitle: "Block Vote ist verbunden",
+    blockVoteConnected: "Öffne den Editor und dort in Openplanet das Fenster WheelGPT Block Vote.",
+    blockVoteNeedsPermissionTitle: "Noch eine Berechtigung",
+    blockVoteNeedsPermission:
+      'WheelGPT braucht die Berechtigung, Umfragen in deinem Kanal zu erstellen. Verbinde Block Vote einmalig: Twitch fragt nach "Umfragen verwalten". Das Token wird verschlüsselt gespeichert, nur für Block Votes genutzt und du kannst es jederzeit trennen.',
+    blockVoteNotAffiliate:
+      "Twitch bietet Umfragen nur Affiliates und Partnern an. Sobald du einer bist, verbinde erneut, damit WheelGPT es mitbekommt.",
+    blockVoteUnavailable:
+      "Der Betreiber dieses WheelGPT-Servers hat Block Votes nicht aktiviert. Der Zufallsblock im Plugin funktioniert trotzdem.",
+    blockVoteConnect: "Block Vote verbinden",
+    blockVoteReconnect: "Erneut verbinden",
+    blockVoteDisconnect: "Block Vote trennen",
+
     settingsTitle: "Tippspiel",
     settingsIntro: "So funktioniert das Tippspiel in deinem Kanal.",
     delay: "Verzögerung der Ansage",

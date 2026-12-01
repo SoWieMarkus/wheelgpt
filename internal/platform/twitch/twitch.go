@@ -220,6 +220,8 @@ type User struct {
 	Login           string `json:"login"`
 	DisplayName     string `json:"display_name"`
 	ProfileImageURL string `json:"profile_image_url"`
+	// BroadcasterType is "partner", "affiliate" or "".
+	BroadcasterType string `json:"broadcaster_type"`
 }
 
 // Users returns the users with the given ids (any number, batched by 100).

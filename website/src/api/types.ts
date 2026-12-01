@@ -19,6 +19,7 @@ export type Periods = Schemas["leaderboard.PeriodsResponse"];
 export type Entry = Schemas["leaderboard.EntryResponse"];
 export type TokenInfo = Schemas["plugin.TokenInfoResponse"];
 export type TokenCreated = Schemas["plugin.TokenCreatedResponse"];
+export type BlockVoteGrant = Schemas["blockvote.GrantResponse"];
 
 export interface List<T> {
   items: T[];

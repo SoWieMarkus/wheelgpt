@@ -226,6 +226,28 @@ export const en = {
     createNewToken: "Create a new token",
     createToken: "Create a token",
 
+    blockVoteTitle: "Block Vote",
+    blockVoteIntro:
+      "Let chat pick the next block in the map editor. The plugin rolls a few blocks, shows them on stream and starts a Twitch poll. The winner lands on your cursor.",
+    blockVoteStatus: {
+      ready: "Ready: start a vote from the plugin in the editor",
+      missing_scope: "Needs permission to create polls",
+      not_affiliate: "Twitch polls need Affiliate or Partner",
+      unavailable: "Not available on this server",
+    } as Record<string, string>,
+    blockVoteConnectedTitle: "Block Vote is connected",
+    blockVoteConnected: "Open the map editor and the WheelGPT Block Vote window in Openplanet.",
+    blockVoteNeedsPermissionTitle: "One more permission",
+    blockVoteNeedsPermission:
+      'WheelGPT needs permission to create polls in your channel. Connect Block Vote once: Twitch asks you to allow "Manage polls". The token is stored encrypted and only used for block votes, and you can disconnect at any time.',
+    blockVoteNotAffiliate:
+      "Twitch only offers polls to Affiliates and Partners. Once you are one, connect again so WheelGPT notices.",
+    blockVoteUnavailable:
+      "The operator of this WheelGPT server has not enabled block votes. The random block button in the plugin works anyway.",
+    blockVoteConnect: "Connect Block Vote",
+    blockVoteReconnect: "Connect again",
+    blockVoteDisconnect: "Disconnect Block Vote",
+
     settingsTitle: "Guessing",
     settingsIntro: "How the guessing game works in your channel.",
     delay: "Announcement delay",

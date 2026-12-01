@@ -1,5 +1,116 @@
 basePath: /api/v1
 definitions:
+  blockvote.CurrentResponse:
+    properties:
+      round:
+        $ref: '#/definitions/blockvote.RoundResponse'
+      status:
+        description: ready | missing_scope | not_affiliate | unavailable
+        example: ready
+        type: string
+    required:
+    - status
+    type: object
+  blockvote.GrantResponse:
+    properties:
+      broadcasterType:
+        example: affiliate
+        type: string
+      connected:
+        type: boolean
+      status:
+        description: ready | missing_scope | not_affiliate | unavailable
+        example: ready
+        type: string
+    required:
+    - broadcasterType
+    - connected
+    - status
+    type: object
+  blockvote.OptionBody:
+    properties:
+      id:
+        description: Block model name in the editor.
+        example: RoadTechStraight
+        maxLength: 200
+        type: string
+      name:
+        example: RoadTechStraight
+        maxLength: 100
+        type: string
+    required:
+    - id
+    - name
+    type: object
+  blockvote.OptionResponse:
+    properties:
+      id:
+        example: RoadTechStraight
+        type: string
+      name:
+        example: RoadTechStraight
+        type: string
+      votes:
+        example: 7
+        type: integer
+    required:
+    - id
+    - name
+    - votes
+    type: object
+  blockvote.RoundResponse:
+    properties:
+      endsAt:
+        type: string
+      id:
+        example: 3
+        type: integer
+      options:
+        items:
+          $ref: '#/definitions/blockvote.OptionResponse'
+        type: array
+      remainingMs:
+        description: |-
+          Milliseconds until the poll ends, 0 once it is over. Independent of
+          the clock of the caller.
+        example: 42000
+        type: integer
+      state:
+        description: running | finished | cancelled
+        example: running
+        type: string
+      totalVotes:
+        example: 12
+        type: integer
+      winner:
+        description: Index of the picked option once finished.
+        example: 1
+        type: integer
+    required:
+    - endsAt
+    - id
+    - options
+    - remainingMs
+    - state
+    - totalVotes
+    type: object
+  blockvote.StartBody:
+    properties:
+      durationSeconds:
+        example: 60
+        maximum: 300
+        minimum: 15
+        type: integer
+      options:
+        items:
+          $ref: '#/definitions/blockvote.OptionBody'
+        maxItems: 5
+        minItems: 2
+        type: array
+    required:
+    - durationSeconds
+    - options
+    type: object
   bot.CommandResponse:
     properties:
       access:
@@ -452,6 +563,11 @@ definitions:
         description: Whether map, room and PB data is accepted right now (stream is
           live).
         type: boolean
+      blockVote:
+        description: 'Whether block votes can run: ready | missing_scope | not_affiliate
+          | unavailable'
+        example: ready
+        type: string
       botEnabled:
         type: boolean
       channelId:
@@ -465,6 +581,7 @@ definitions:
         type: string
     required:
     - accepting
+    - blockVote
     - botEnabled
     - channelId
     - legacyToken
@@ -575,6 +692,21 @@ paths:
           schema:
             $ref: '#/definitions/httpx.Problem'
       summary: Log in with Twitch
+      tags:
+      - auth
+  /auth/twitch/block-vote:
+    get:
+      description: Browser redirect to Twitch. Logs in like /auth/twitch and additionally
+        requests channel:manage:polls, so WheelGPT can create the polls of block votes.
+        The token is stored encrypted until you disconnect Block Vote.
+      responses:
+        "302":
+          description: Found
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/httpx.Problem'
+      summary: Connect Block Vote
       tags:
       - auth
   /auth/twitch/callback:
@@ -833,6 +965,33 @@ paths:
       summary: My channel
       tags:
       - me
+  /me/block-vote:
+    delete:
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/httpx.Problem'
+      summary: Disconnect Block Vote
+      tags:
+      - me
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/blockvote.GrantResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/httpx.Problem'
+      summary: Block Vote connection
+      tags:
+      - me
   /me/bot-connection:
     delete:
       produces:
@@ -980,6 +1139,86 @@ paths:
       summary: Update my settings
       tags:
       - me
+  /plugin/block-vote:
+    get:
+      description: The latest block vote of the channel, synced with its Twitch poll.
+        Poll this while a vote runs.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/blockvote.CurrentResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/httpx.Problem'
+      security:
+      - PluginToken: []
+      summary: Current block vote
+      tags:
+      - plugin
+  /plugin/block-vote/cancel:
+    post:
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/httpx.Problem'
+        "404":
+          description: no vote is running
+          schema:
+            $ref: '#/definitions/httpx.Problem'
+      security:
+      - PluginToken: []
+      summary: Cancel the block vote
+      tags:
+      - plugin
+  /plugin/block-vote/rounds:
+    post:
+      consumes:
+      - application/json
+      description: Starts a native Twitch poll with the blocks the plugin rolled.
+        Needs the Block Vote connection on the dashboard, Affiliate or Partner, and
+        a live stream.
+      parameters:
+      - description: options
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/blockvote.StartBody'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/blockvote.RoundResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/httpx.Problem'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/httpx.Problem'
+        "403":
+          description: missing permission or not an affiliate
+          schema:
+            $ref: '#/definitions/httpx.Problem'
+        "409":
+          description: offline, a vote is running or Twitch rejected the poll
+          schema:
+            $ref: '#/definitions/httpx.Problem'
+      security:
+      - PluginToken: []
+      summary: Start a block vote
+      tags:
+      - plugin
   /plugin/map:
     delete:
       responses:
