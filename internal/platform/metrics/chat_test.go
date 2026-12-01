@@ -3,6 +3,8 @@ package metrics
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -43,7 +45,14 @@ func TestChatCollectorError(t *testing.T) {
 	}
 }
 
-func TestWatchChatStatesRegisters(t *testing.T) {
+func TestWatchChatStatesExposesMetrics(t *testing.T) {
 	m := New("test", nil)
-	m.WatchChatStates(func(context.Context) ([]ChatState, error) { return nil, nil })
+	m.WatchChatStates(func(context.Context) ([]ChatState, error) {
+		return []ChatState{{ID: "7", Login: "x", Status: "needs_authorization"}}, nil
+	})
+	rec := httptest.NewRecorder()
+	m.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/metrics", http.NoBody))
+	if want := `wheelgpt_channel_needs_authorization{channel_id="7",login="x"} 1`; !strings.Contains(rec.Body.String(), want) {
+		t.Errorf("metrics output misses %q", want)
+	}
 }
