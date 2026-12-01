@@ -35,7 +35,7 @@
     "oxlint": "^1.95.0",
     "swagger2openapi": "^7.0.8",
     "typescript": "^5.9.3",
-    "vite": "^8.3.8",
+    "vite": "^8.4.0",
     "vitest": "^5.1.1"
   }
 }
