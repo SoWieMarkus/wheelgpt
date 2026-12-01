@@ -1,6 +1,6 @@
 module github.com/SoWieMarkus/wheelgpt
 
-go 1.26.0
+go 1.27.4
 
 require (
 	github.com/SoWieMarkus/gokit v0.2.0
