@@ -206,6 +206,50 @@ func (q *Queries) ListChannels(ctx context.Context) ([]ListChannelsRow, error) {
 	return items, nil
 }
 
+const listChatSubscriptions = `-- name: ListChatSubscriptions :many
+SELECT c."id", c."login",
+       CAST(COALESCE(s."botEnabled", 1) AS BOOLEAN) AS "botEnabled",
+       CAST(COALESCE(s."chatSubscription", 'unknown') AS TEXT) AS "chatSubscription"
+FROM "Channel" c
+LEFT JOIN "ChannelState" s ON s."channelId" = c."id"
+ORDER BY c."id"
+`
+
+type ListChatSubscriptionsRow struct {
+	ID               string
+	Login            string
+	BotEnabled       bool
+	ChatSubscription string
+}
+
+func (q *Queries) ListChatSubscriptions(ctx context.Context) ([]ListChatSubscriptionsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listChatSubscriptions)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListChatSubscriptionsRow{}
+	for rows.Next() {
+		var i ListChatSubscriptionsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Login,
+			&i.BotEnabled,
+			&i.ChatSubscription,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPublicChannels = `-- name: ListPublicChannels :many
 SELECT "id", "login", "displayName", "profileImage", "isLive"
 FROM "Channel"

@@ -240,6 +240,127 @@
           "legendFormat": "{{outcome}}"
         }
       ]
+    },
+    {
+      "id": 9,
+      "type": "stat",
+      "title": "Channels needing re-authorization",
+      "description": "Streamers with the bot enabled whose chat subscription was revoked or refused. They have to log in again to authorize the bot.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 0,
+        "y": 32
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 1 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(wheelgpt_channels_chat_subscription{status=\"needs_authorization\"}) or vector(0)",
+          "legendFormat": "needs authorization"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "table",
+      "title": "Streamers needing re-authorization",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 9,
+        "x": 6,
+        "y": 32
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [{ "displayName": "login", "desc": false }]
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": { "Time": true, "Value": true, "__name__": true, "instance": true, "job": true },
+            "indexByName": { "login": 0, "channel_id": 1 }
+          }
+        }
+      ],
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "wheelgpt_channel_needs_authorization",
+          "format": "table",
+          "instant": true
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "piechart",
+      "title": "Chat subscription status",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 9,
+        "x": 15,
+        "y": 32
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "legend": { "displayMode": "table", "placement": "right", "values": ["value"] }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (status) (wheelgpt_channels_chat_subscription)",
+          "legendFormat": "{{status}}",
+          "instant": true
+        }
+      ]
     }
   ]
 }

@@ -211,6 +211,31 @@ func (r *SQLRepository) ListForSync(ctx context.Context) ([]SyncEntry, error) {
 	return out, nil
 }
 
+// ChatState is the chat subscription status of a channel.
+type ChatState struct {
+	ID     string
+	Login  string
+	Status string
+}
+
+// ChatStates lists the chat subscription status of every channel. Channels
+// with the bot turned off are reported as ChatDisabled.
+func (r *SQLRepository) ChatStates(ctx context.Context) ([]ChatState, error) {
+	rows, err := r.st.ListChatSubscriptions(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list chat subscriptions: %w", err)
+	}
+	out := make([]ChatState, len(rows))
+	for i, row := range rows {
+		status := row.ChatSubscription
+		if !row.BotEnabled {
+			status = ChatDisabled
+		}
+		out[i] = ChatState{ID: row.ID, Login: row.Login, Status: status}
+	}
+	return out, nil
+}
+
 func (r *SQLRepository) Register(ctx context.Context, p Profile, scopes []string, now time.Time) (bool, error) {
 	_, err := r.st.GetChannel(ctx, p.ID)
 	isNew := store.IsNotFound(err)

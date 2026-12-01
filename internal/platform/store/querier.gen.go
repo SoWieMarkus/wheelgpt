@@ -44,6 +44,7 @@ type Querier interface {
 	GetSession(ctx context.Context, arg GetSessionParams) (Session, error)
 	ListAllTimeLeaderboard(ctx context.Context, arg ListAllTimeLeaderboardParams) ([]ListAllTimeLeaderboardRow, error)
 	ListChannels(ctx context.Context) ([]ListChannelsRow, error)
+	ListChatSubscriptions(ctx context.Context) ([]ListChatSubscriptionsRow, error)
 	ListGuesses(ctx context.Context, channelID string) ([]Guess, error)
 	ListLeaderboardMonths(ctx context.Context, channelID string) ([]string, error)
 	// Monthly leaderboards: sums over GuessResult within [from, to) in unix ms.

@@ -153,6 +153,14 @@ func build(cfg Config, version string, st *store.Store, m *metrics.Metrics, ext 
 		subsClient = ext.twitch
 	}
 	chRepo := channel.NewRepository(st)
+	m.WatchChatStates(func(ctx context.Context) ([]metrics.ChatState, error) {
+		states, err := chRepo.ChatStates(ctx)
+		out := make([]metrics.ChatState, len(states))
+		for i, s := range states {
+			out[i] = metrics.ChatState(s)
+		}
+		return out, err
+	})
 	subs := eventsub.NewManager(subsClient, chRepo, eventsub.ManagerConfig{
 		Callback:  cfg.PublicOrigin() + "/api/v1/twitch/eventsub",
 		Secret:    cfg.EventSubSecret,
