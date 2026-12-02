@@ -60,5 +60,5 @@ func (c *Client) RevokeToken(ctx context.Context, token string) {
 		return
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	_ = c.do(req, "revoke", nil)
+	_ = c.do(req, "revoke", "", nil)
 }

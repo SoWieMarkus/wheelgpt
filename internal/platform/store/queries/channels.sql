@@ -26,7 +26,7 @@ LEFT JOIN "ChannelState" s ON s."channelId" = c."id"
 ORDER BY c."id";
 
 -- name: ListChatSubscriptions :many
-SELECT c."id", c."login",
+SELECT c."id", c."login", c."isLive",
        CAST(COALESCE(s."botEnabled", 1) AS BOOLEAN) AS "botEnabled",
        CAST(COALESCE(s."chatSubscription", 'unknown') AS TEXT) AS "chatSubscription"
 FROM "Channel" c

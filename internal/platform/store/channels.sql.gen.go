@@ -207,7 +207,7 @@ func (q *Queries) ListChannels(ctx context.Context) ([]ListChannelsRow, error) {
 }
 
 const listChatSubscriptions = `-- name: ListChatSubscriptions :many
-SELECT c."id", c."login",
+SELECT c."id", c."login", c."isLive",
        CAST(COALESCE(s."botEnabled", 1) AS BOOLEAN) AS "botEnabled",
        CAST(COALESCE(s."chatSubscription", 'unknown') AS TEXT) AS "chatSubscription"
 FROM "Channel" c
@@ -218,6 +218,7 @@ ORDER BY c."id"
 type ListChatSubscriptionsRow struct {
 	ID               string
 	Login            string
+	IsLive           bool
 	BotEnabled       bool
 	ChatSubscription string
 }
@@ -234,6 +235,7 @@ func (q *Queries) ListChatSubscriptions(ctx context.Context) ([]ListChatSubscrip
 		if err := rows.Scan(
 			&i.ID,
 			&i.Login,
+			&i.IsLive,
 			&i.BotEnabled,
 			&i.ChatSubscription,
 		); err != nil {

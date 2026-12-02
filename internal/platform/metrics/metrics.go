@@ -23,6 +23,7 @@ type Metrics struct {
 	eventsub       *prometheus.CounterVec
 	chatSent       *prometheus.CounterVec
 	twitchFailures *prometheus.CounterVec
+	channelFailure *prometheus.GaugeVec
 }
 
 // New registers all collectors on a fresh registry. db may be nil (tests).
@@ -57,21 +58,33 @@ func New(version string, db *sql.DB) *Metrics {
 			Namespace: namespace, Subsystem: "twitch", Name: "failed_requests_total",
 			Help: "Failed Twitch API requests by endpoint.",
 		}, []string{"endpoint"}),
+		channelFailure: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Namespace: namespace, Subsystem: "twitch", Name: "channel_last_failure_timestamp_seconds",
+			Help: "Unix time of the last failed Twitch API request about a channel.",
+		}, []string{"channel_id"}),
 	}
 
 	m.MustRegister(
 		m.logins, m.commands, m.personalBests, m.guesses,
-		m.eventsub, m.chatSent, m.twitchFailures,
+		m.eventsub, m.chatSent, m.twitchFailures, m.channelFailure,
 	)
 	return m
 }
 
-func (m *Metrics) Login(outcome string)          { m.logins.WithLabelValues(outcome).Inc() }
-func (m *Metrics) Command(name string)           { m.commands.WithLabelValues(name).Inc() }
-func (m *Metrics) PersonalBest(outcome string)   { m.personalBests.WithLabelValues(outcome).Inc() }
-func (m *Metrics) Guess()                        { m.guesses.Inc() }
-func (m *Metrics) ChatMessage(outcome string)    { m.chatSent.WithLabelValues(outcome).Inc() }
-func (m *Metrics) TwitchFailure(endpoint string) { m.twitchFailures.WithLabelValues(endpoint).Inc() }
+func (m *Metrics) Login(outcome string)        { m.logins.WithLabelValues(outcome).Inc() }
+func (m *Metrics) Command(name string)         { m.commands.WithLabelValues(name).Inc() }
+func (m *Metrics) PersonalBest(outcome string) { m.personalBests.WithLabelValues(outcome).Inc() }
+func (m *Metrics) Guess()                      { m.guesses.Inc() }
+func (m *Metrics) ChatMessage(outcome string)  { m.chatSent.WithLabelValues(outcome).Inc() }
+
+// TwitchFailure counts a failed Twitch API request and, when it was about a
+// channel, records when that channel last had a failure.
+func (m *Metrics) TwitchFailure(endpoint, channelID string) {
+	m.twitchFailures.WithLabelValues(endpoint).Inc()
+	if channelID != "" {
+		m.channelFailure.WithLabelValues(channelID).SetToCurrentTime()
+	}
+}
 
 func (m *Metrics) EventSub(messageType, subscriptionType string) {
 	m.eventsub.WithLabelValues(messageType, subscriptionType).Inc()

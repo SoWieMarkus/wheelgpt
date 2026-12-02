@@ -30,7 +30,8 @@ type Client struct {
 	AuthURL      string
 	HTTP         *http.Client
 	// OnError is called for failed API calls (metrics), may be nil.
-	OnError func(endpoint string)
+	// channelID is the broadcaster the call was about, or "".
+	OnError func(endpoint, channelID string)
 
 	mu          sync.Mutex
 	appToken    string
@@ -111,12 +112,13 @@ func (c *Client) postForm(ctx context.Context, endpoint, u string, form url.Valu
 		return err
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	return c.do(req, endpoint, out)
+	return c.do(req, endpoint, "", out)
 }
 
 // helix calls a Helix endpoint with the app token (or userToken if set).
 func (c *Client) helix(ctx context.Context, method, path string, query url.Values, body, out any, userToken string) error {
 	endpoint := strings.TrimPrefix(path, "/")
+	channelID := broadcasterOf(query, body)
 	for attempt := 0; ; attempt++ {
 		token := userToken
 		if token == "" {
@@ -146,7 +148,7 @@ func (c *Client) helix(ctx context.Context, method, path string, query url.Value
 		if body != nil {
 			req.Header.Set("Content-Type", "application/json")
 		}
-		err = c.do(req, endpoint, out)
+		err = c.do(req, endpoint, channelID, out)
 		// An app token can be revoked early; fetch a new one once.
 		if StatusOf(err) == http.StatusUnauthorized && userToken == "" && attempt == 0 {
 			c.invalidateToken()
@@ -156,20 +158,40 @@ func (c *Client) helix(ctx context.Context, method, path string, query url.Value
 	}
 }
 
-func (c *Client) do(req *http.Request, endpoint string, out any) error {
+// broadcasterOf returns the broadcaster a Helix call is about, so failures
+// can be attributed to a channel. It is "" for calls without one.
+func broadcasterOf(query url.Values, body any) string {
+	if id := query.Get("broadcaster_id"); id != "" {
+		return id
+	}
+	switch b := body.(type) {
+	case map[string]string:
+		return b["broadcaster_id"]
+	case map[string]any:
+		if id, ok := b["broadcaster_id"].(string); ok {
+			return id
+		}
+		if cond, ok := b["condition"].(map[string]string); ok {
+			return cond["broadcaster_user_id"]
+		}
+	}
+	return ""
+}
+
+func (c *Client) do(req *http.Request, endpoint, channelID string, out any) error {
 	res, err := c.HTTP.Do(req)
 	if err != nil {
-		c.failed(endpoint)
+		c.failed(endpoint, channelID)
 		return fmt.Errorf("twitch %s: %w", endpoint, err)
 	}
 	defer func() { _ = res.Body.Close() }()
 	data, err := io.ReadAll(io.LimitReader(res.Body, 4<<20))
 	if err != nil {
-		c.failed(endpoint)
+		c.failed(endpoint, channelID)
 		return fmt.Errorf("twitch %s: read body: %w", endpoint, err)
 	}
 	if res.StatusCode < 200 || res.StatusCode > 299 {
-		c.failed(endpoint)
+		c.failed(endpoint, channelID)
 		var e struct {
 			Message string `json:"message"`
 		}
@@ -180,15 +202,15 @@ func (c *Client) do(req *http.Request, endpoint string, out any) error {
 		return nil
 	}
 	if err := json.Unmarshal(data, out); err != nil {
-		c.failed(endpoint)
+		c.failed(endpoint, channelID)
 		return fmt.Errorf("twitch %s: decode: %w", endpoint, err)
 	}
 	return nil
 }
 
-func (c *Client) failed(endpoint string) {
+func (c *Client) failed(endpoint, channelID string) {
 	if c.OnError != nil {
-		c.OnError(endpoint)
+		c.OnError(endpoint, channelID)
 	}
 }
 

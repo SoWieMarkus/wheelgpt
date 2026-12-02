@@ -211,11 +211,12 @@ func (r *SQLRepository) ListForSync(ctx context.Context) ([]SyncEntry, error) {
 	return out, nil
 }
 
-// ChatState is the chat subscription status of a channel.
+// ChatState is the chat subscription status and live state of a channel.
 type ChatState struct {
 	ID     string
 	Login  string
 	Status string
+	Live   bool
 }
 
 // ChatStates lists the chat subscription status of every channel. Channels
@@ -231,7 +232,7 @@ func (r *SQLRepository) ChatStates(ctx context.Context) ([]ChatState, error) {
 		if !row.BotEnabled {
 			status = ChatDisabled
 		}
-		out[i] = ChatState{ID: row.ID, Login: row.Login, Status: status}
+		out[i] = ChatState{ID: row.ID, Login: row.Login, Status: status, Live: row.IsLive}
 	}
 	return out, nil
 }
