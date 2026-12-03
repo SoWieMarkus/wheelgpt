@@ -103,8 +103,6 @@ func (h *Handler) MountProtected(r chi.Router) {
 	r.Post("/me/plugin-token", h.createToken)
 }
 
-// --------------------------------------------------------------- plugin
-
 // status checks the token and tells the plugin whether data is processed.
 //
 //	@Summary	Check the plugin token
@@ -243,8 +241,6 @@ func (h *Handler) done(w http.ResponseWriter, r *http.Request, err error) {
 	httpx.NoContent(w)
 }
 
-// --------------------------------------------------------------- token
-
 // tokenInfo returns plugin token metadata. The token is only shown once.
 //
 //	@Summary	Plugin token metadata
@@ -283,8 +279,6 @@ func (h *Handler) createToken(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Location", "/api/v1/me/plugin-token")
 	httpx.JSON(w, http.StatusCreated, TokenCreatedResponse{Token: token, CreatedAt: at})
 }
-
-// --------------------------------------------------------------- legacy
 
 // legacySunset is announced in the Sunset header of the old plugin paths.
 const legacySunset = "Wed, 30 Jun 2027 00:00:00 GMT"
@@ -357,8 +351,6 @@ func legacy[T any](fn func(r *http.Request, channelID string, body T) error, suc
 		}
 	}
 }
-
-// --------------------------------------------------------------- dto
 
 type StatusResponse struct {
 	ChannelID string `json:"channelId" example:"12345678"`

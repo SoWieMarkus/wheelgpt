@@ -45,8 +45,6 @@ async function orNull<T>(request: Promise<T>, ...statuses: number[]): Promise<T 
   }
 }
 
-// --------------------------------------------------------------------- me --
-
 /** The logged in streamer, or null when there is no session. */
 export function useMe() {
   return useQuery({
@@ -137,8 +135,6 @@ export function useDisconnectBlockVote() {
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.blockVote }),
   });
 }
-
-// --------------------------------------------------------------- public --
 
 export function useCommands() {
   return useQuery({

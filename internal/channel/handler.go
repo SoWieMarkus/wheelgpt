@@ -63,8 +63,6 @@ func (h *Handler) MountProtected(r chi.Router) {
 	})
 }
 
-// --------------------------------------------------------------- public
-
 // list returns the channels that want to be listed, live ones first.
 //
 //	@Summary	List channels using WheelGPT
@@ -143,8 +141,6 @@ func (h *Handler) stats(w http.ResponseWriter, r *http.Request) {
 	}
 	httpx.JSON(w, http.StatusOK, StatsResponse(s))
 }
-
-// --------------------------------------------------------------- me
 
 // me returns the logged in streamer's channel.
 //
@@ -308,8 +304,6 @@ func (h *Handler) disconnect(w http.ResponseWriter, r *http.Request) {
 	}
 	httpx.JSON(w, http.StatusOK, h.toBot(b))
 }
-
-// --------------------------------------------------------------- dto
 
 type SummaryResponse struct {
 	ID           string `json:"id"           example:"12345678"`

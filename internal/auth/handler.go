@@ -197,8 +197,6 @@ func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
 	httpx.NoContent(w)
 }
 
-// ------------------------------------------------------------ OAuth state
-
 func (h *Handler) redirectToTwitch(w http.ResponseWriter, r *http.Request, purpose, returnTo string) {
 	state := RandomToken(24)
 	callback := h.cfg.PublicOrigin + "/api/v1/auth/twitch/callback"
@@ -272,8 +270,6 @@ func clientIPKey(r *http.Request) (string, error) {
 	}
 	return httprate.CanonicalizeIP(ip), nil
 }
-
-// ------------------------------------------------------------ cookies
 
 func (h *Handler) cookieName() string {
 	if h.cfg.SecureCookies {

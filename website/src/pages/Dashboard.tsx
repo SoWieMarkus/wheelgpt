@@ -118,8 +118,6 @@ function Section({
   );
 }
 
-// ---------------------------------------------------------------- dev mode
-
 function DevMode({ channel }: { channel: Channel }) {
   const live = useLiveSwitch();
   const { t } = useI18n();
@@ -144,8 +142,6 @@ function DevMode({ channel }: { channel: Channel }) {
     </Section>
   );
 }
-
-// ---------------------------------------------------------------- bot
 
 function relogin(text: string) {
   return <a href={loginUrl("/dashboard")}>{text}</a>;
@@ -190,8 +186,6 @@ function BotSection({ bot }: { bot: BotConnection }) {
     </Section>
   );
 }
-
-// ---------------------------------------------------------------- token
 
 function TokenSection() {
   const info = usePluginToken();
@@ -239,8 +233,6 @@ function TokenSection() {
     </Section>
   );
 }
-
-// ---------------------------------------------------------------- block vote
 
 const blockVoteDot: Record<string, string> = {
   ready: "enabled",
@@ -310,8 +302,6 @@ function BlockVoteSection() {
     </Section>
   );
 }
-
-// ---------------------------------------------------------------- settings
 
 function SettingsSection({ settings }: { settings: Settings }) {
   const [draft, setDraft] = useState(settings);

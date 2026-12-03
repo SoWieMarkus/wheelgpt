@@ -50,8 +50,6 @@ namespace BlockVote
     // No input for this long counts as idle (auto-select "When idle").
     const uint IDLE_MS = 1500;
 
-    // ---------------------------------------------------------- state
-
     array<BlockEntry@> palette;
     array<string> categories;
     // Blocks per category, same order as categories.
@@ -96,8 +94,6 @@ namespace BlockVote
     vec2 lastMouse;
     uint lastInput = 0;
 
-    // ---------------------------------------------------------- editor
-
     CGameCtnEditorFree@ GetEditor()
     {
         return cast<CGameCtnEditorFree>(GetApp().Editor);
@@ -114,8 +110,6 @@ namespace BlockVote
     {
         return Setting_BlockVote_Enabled && GetMapType() !is null;
     }
-
-    // ---------------------------------------------------------- names
 
     bool IsUpper(uint8 c) { return c >= 0x41 && c <= 0x5A; }
     bool IsLower(uint8 c) { return c >= 0x61 && c <= 0x7A; }
@@ -189,8 +183,6 @@ namespace BlockVote
     {
         return VoteOption(b.id, b.name, b.path);
     }
-
-    // ---------------------------------------------------------- palette
 
     void LoadPalette()
     {
@@ -299,8 +291,6 @@ namespace BlockVote
         return true;
     }
 
-    // ---------------------------------------------------------- random block
-
     // The last block "Random block" put on the cursor, shown in the window.
     BlockEntry@ lastRandom = null;
 
@@ -315,8 +305,6 @@ namespace BlockVote
         }
         if (SetCursor(b.id)) @lastRandom = b;
     }
-
-    // ---------------------------------------------------------- rolling
 
     array<string> RolledIds()
     {
@@ -366,8 +354,6 @@ namespace BlockVote
         preshowQueue.RemoveRange(0, preshowQueue.Length);
     }
 
-    // ---------------------------------------------------------- preshow
-
     void StartPreshow()
     {
         if (!preshowRunning) startnew(PreshowLoop);
@@ -416,8 +402,6 @@ namespace BlockVote
         preshowIndex = -1;
         preshowRunning = false;
     }
-
-    // ---------------------------------------------------------- server
 
     void ApplyRound(Json::Value@ round)
     {
@@ -542,8 +526,6 @@ namespace BlockVote
         fetchNow = true;
     }
 
-    // ---------------------------------------------------------- winner
-
     void ApplyPending()
     {
         if (pending is null) return;
@@ -599,8 +581,6 @@ namespace BlockVote
         }
     }
 
-    // ---------------------------------------------------------- loop
-
     void Loop()
     {
         uint lastFetch = 0;
@@ -620,8 +600,6 @@ namespace BlockVote
             TryAutoApply();
         }
     }
-
-    // ---------------------------------------------------------- input
 
     void TrackInput()
     {
@@ -647,8 +625,6 @@ namespace BlockVote
         }
         return UI::InputBlocking::DoNothing;
     }
-
-    // ---------------------------------------------------------- texts
 
     bool IsReady()
     {

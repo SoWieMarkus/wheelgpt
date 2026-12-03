@@ -159,8 +159,6 @@ func (s *Service) lock(channelID string) func() {
 	return l.Unlock
 }
 
-// ------------------------------------------------------------ grant
-
 // GrantInfo describes the block vote grant of a channel.
 type GrantInfo struct {
 	Status          Status
@@ -309,8 +307,6 @@ func (s *Service) withToken(ctx context.Context, channelID string, fn func(token
 		return err
 	}
 }
-
-// ------------------------------------------------------------ rounds
 
 // Start runs a new block vote with the options the plugin rolled.
 func (s *Service) Start(ctx context.Context, channelID string, options []Option, duration time.Duration) (Round, error) {

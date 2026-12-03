@@ -90,8 +90,6 @@ func (h *Handler) channel(w http.ResponseWriter, r *http.Request) (channel.Chann
 	return c, true
 }
 
-// --------------------------------------------------------------- dto
-
 // Medals are medal times in milliseconds.
 type Medals struct {
 	// Only if the Champion Medals plugin knows it.

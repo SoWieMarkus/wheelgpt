@@ -147,8 +147,6 @@ func (h *Handler) disconnect(w http.ResponseWriter, r *http.Request) {
 	httpx.NoContent(w)
 }
 
-// --------------------------------------------------------------- dto
-
 type OptionBody struct {
 	// Block model name in the editor.
 	ID   string `json:"id"   validate:"required,max=200" example:"RoadTechStraight"`

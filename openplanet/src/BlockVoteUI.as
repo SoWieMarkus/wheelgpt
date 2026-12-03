@@ -8,8 +8,6 @@ namespace BlockVote
     // Width of the live tally in the control window.
     const float TALLY_WIDTH = 340;
 
-    // ---------------------------------------------------------- helpers
-
     vec4 Scale(const vec4 &in c, float f)
     {
         return vec4(Math::Min(c.x * f, 1.0f), Math::Min(c.y * f, 1.0f), Math::Min(c.z * f, 1.0f), c.w);
@@ -66,8 +64,6 @@ namespace BlockVote
         }
         UI::PopStyleColor();
     }
-
-    // ---------------------------------------------------------- window
 
     void RenderWindow()
     {
@@ -300,8 +296,6 @@ namespace BlockVote
         }
     }
 }
-
-// ---------------------------------------------------------- callbacks
 
 const string BLOCK_VOTE_ENABLE_HINT = "Block Vote is off. Turn it on in Openplanet > Settings > WheelGPT Plugin > Block Vote > Enable Block Vote.";
 
