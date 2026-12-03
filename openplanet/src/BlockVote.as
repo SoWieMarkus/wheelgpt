@@ -1,6 +1,6 @@
 // Block Vote: pick a random editor block, or let Twitch chat vote on the next
 // block in a Twitch poll. Rolling and rerolling only happen here; nothing is
-// sent to WheelGPT before "Start vote".
+// sent to WheelGPT before "Start vote". The windows are in BlockVoteUI.as.
 
 enum BlockVoteAutoSelect
 {
@@ -13,11 +13,17 @@ class BlockEntry
 {
     string id;
     string category;
+    // Readable name without the category, e.g. "Checkpoint Slope Up".
+    string name;
+    // Inventory folders, e.g. "Road Tech / Checkpoint".
+    string path;
 
-    BlockEntry(const string &in id, const string &in category)
+    BlockEntry(const string &in id, const string &in category, const string &in name, const string &in path)
     {
         this.id = id;
         this.category = category;
+        this.name = name;
+        this.path = path;
     }
 }
 
@@ -25,12 +31,14 @@ class VoteOption
 {
     string id;
     string name;
+    string path;
     int votes = 0;
 
-    VoteOption(const string &in id, const string &in name)
+    VoteOption(const string &in id, const string &in name, const string &in path)
     {
         this.id = id;
         this.name = name;
+        this.path = path;
     }
 }
 
@@ -46,11 +54,14 @@ namespace BlockVote
 
     array<BlockEntry@> palette;
     array<string> categories;
+    // Blocks per category, same order as categories.
+    array<int> categoryCounts;
 
     // Candidates rolled locally, not sent yet.
     array<VoteOption@> rolled;
 
-    // ready | missing_scope | not_affiliate | unavailable | "" (unknown)
+    // ready | missing_scope | not_affiliate | unavailable | invalid_token
+    // | unreachable | "" (unknown)
     string status = "";
     // The vote running on the server, mirrored from the API.
     bool running = false;
@@ -59,17 +70,26 @@ namespace BlockVote
     int totalVotes = 0;
     uint remainingMs = 0;
     uint remainingAt = 0;
+    // Length of the running vote, for the time-left bar.
+    uint durationMs = 0;
     // The round this session started or saw running: only its result
     // becomes a pending pick.
     int trackedRoundId = -1;
 
     // The winner, waiting to be put on the cursor.
     VoteOption@ pending = null;
+    // Share of the votes the winner got, 0..1, or -1 if nobody voted.
+    float winnerShare = -1;
+    // The block chat won last. Kept after it was selected, so the streamer
+    // can select it again after picking another block by accident.
+    VoteOption@ lastWinner = null;
 
     // Preshow: the slots still to show and the one on the cursor now.
     array<int> preshowQueue;
     int preshowIndex = -1;
     bool preshowRunning = false;
+    // Ends the block shown now early, set by a new preview or "Stop preview".
+    bool preshowSkip = false;
 
     bool busy = false;
     bool fetchNow = true;
@@ -95,22 +115,88 @@ namespace BlockVote
         return Setting_BlockVote_Enabled && GetMapType() !is null;
     }
 
-    // The first folder of the inventory page, e.g. "RoadTech".
-    string CategoryOf(const string &in page)
+    // ---------------------------------------------------------- names
+
+    bool IsUpper(uint8 c) { return c >= 0x41 && c <= 0x5A; }
+    bool IsLower(uint8 c) { return c >= 0x61 && c <= 0x7A; }
+    bool IsDigit(uint8 c) { return c >= 0x30 && c <= 0x39; }
+
+    // "CheckpointSlope2Up" -> "Checkpoint Slope 2 Up", "GTCurve" -> "GT Curve".
+    string Humanize(const string &in raw)
     {
-        string normalized = page.Replace("\\", "/");
-        auto parts = normalized.Split("/");
+        string text = raw.Replace("_", " ");
+        int n = int(text.Length);
+        string result = "";
+        for (int i = 0; i < n; i++)
+        {
+            uint8 c = text[i];
+            if (i > 0)
+            {
+                uint8 p = text[i - 1];
+                bool nextLower = i + 1 < n && IsLower(text[i + 1]);
+                bool split = (IsUpper(c) && (IsLower(p) || IsDigit(p)))
+                    || (IsUpper(c) && IsUpper(p) && nextLower)
+                    || (IsDigit(c) && (IsUpper(p) || IsLower(p)));
+                if (split && p != 0x20) result += " ";
+            }
+            result += text.SubStr(i, 1);
+        }
+        return result;
+    }
+
+    array<string> Folders(const string &in page)
+    {
+        auto parts = page.Replace("\\", "/").Split("/");
+        array<string> folders;
         for (uint i = 0; i < parts.Length; i++)
         {
-            if (parts[i].Length > 0) return parts[i];
+            if (parts[i].Length > 0) folders.InsertLast(parts[i]);
         }
-        return "Other";
+        return folders;
     }
+
+    // The first folder of the inventory page, e.g. "RoadTech".
+    string CategoryOf(const array<string> &in folders)
+    {
+        return folders.Length > 0 ? folders[0] : "Other";
+    }
+
+    string PathOf(const array<string> &in folders)
+    {
+        array<string> readable;
+        for (uint i = 0; i < folders.Length; i++) readable.InsertLast(Humanize(folders[i]));
+        return Text::Join(readable, " / ");
+    }
+
+    // Block ids repeat their category ("RoadTechCheckpoint"); the path shows it already.
+    string NameOf(const string &in id, const string &in category)
+    {
+        string rest = id;
+        if (id.Length > category.Length && id.StartsWith(category)) rest = id.SubStr(category.Length);
+        return Humanize(rest);
+    }
+
+    BlockEntry@ FindBlock(const string &in id)
+    {
+        for (uint i = 0; i < palette.Length; i++)
+        {
+            if (palette[i].id == id) return palette[i];
+        }
+        return null;
+    }
+
+    VoteOption@ OptionFor(BlockEntry@ b)
+    {
+        return VoteOption(b.id, b.name, b.path);
+    }
+
+    // ---------------------------------------------------------- palette
 
     void LoadPalette()
     {
         palette.RemoveRange(0, palette.Length);
         categories.RemoveRange(0, categories.Length);
+        categoryCounts.RemoveRange(0, categoryCounts.Length);
         auto mapType = GetMapType();
         if (mapType is null) return;
         for (uint i = 0; i < mapType.BlockModels.Length; i++)
@@ -120,12 +206,19 @@ namespace BlockVote
             string page = info.PageName;
             // Blocks without an inventory page are internal (pillars, ...).
             if (page.Length == 0) continue;
-            string category = CategoryOf(page);
-            string name = info.Name;
-            palette.InsertLast(BlockEntry(name, category));
+            auto folders = Folders(page);
+            string category = CategoryOf(folders);
+            string id = info.Name;
+            palette.InsertLast(BlockEntry(id, category, NameOf(id, category), PathOf(folders)));
             if (categories.Find(category) < 0) categories.InsertLast(category);
         }
         categories.SortAsc();
+        categoryCounts.Resize(categories.Length);
+        for (uint i = 0; i < categoryCounts.Length; i++) categoryCounts[i] = 0;
+        for (uint i = 0; i < palette.Length; i++)
+        {
+            categoryCounts[categories.Find(palette[i].category)]++;
+        }
         DebugPrint("Block Vote: loaded " + palette.Length + " blocks in " + categories.Length + " categories.");
     }
 
@@ -148,14 +241,31 @@ namespace BlockVote
         Setting_BlockVote_ExcludedCategories = Text::Join(clean, "|");
     }
 
+    void SetAllExcluded(bool excluded)
+    {
+        Setting_BlockVote_ExcludedCategories = excluded ? Text::Join(categories, "|") : "";
+    }
+
+    int AllowedBlockCount()
+    {
+        auto excluded = Setting_BlockVote_ExcludedCategories.Split("|");
+        int count = 0;
+        for (uint i = 0; i < categories.Length; i++)
+        {
+            if (excluded.Find(categories[i]) < 0) count += categoryCounts[i];
+        }
+        return count;
+    }
+
     // A random block of an allowed category that is not in taken.
     BlockEntry@ RandomBlock(const array<string> &in taken)
     {
+        auto excluded = Setting_BlockVote_ExcludedCategories.Split("|");
         array<BlockEntry@> pool;
         for (uint i = 0; i < palette.Length; i++)
         {
             auto b = palette[i];
-            if (IsExcluded(b.category) || taken.Find(b.id) >= 0) continue;
+            if (excluded.Find(b.category) >= 0 || taken.Find(b.id) >= 0) continue;
             pool.InsertLast(b);
         }
         if (pool.Length == 0) return null;
@@ -173,12 +283,26 @@ namespace BlockVote
             DebugPrint("Block Vote: block " + id + " not found.");
             return false;
         }
-        mapType.PlaceMode = CGameEditorPluginMap::EPlaceMode::Block;
+        // Setting PlaceMode while already in a block mode cycles the editor
+        // through Block -> Ghost -> Free, like clicking the mode button again.
+        // Keep the mode the streamer chose; only leave item/macroblock/... modes.
+        switch (mapType.PlaceMode)
+        {
+            case CGameEditorPluginMap::EPlaceMode::Block:
+            case CGameEditorPluginMap::EPlaceMode::GhostBlock:
+            case CGameEditorPluginMap::EPlaceMode::FreeBlock:
+                break;
+            default:
+                mapType.PlaceMode = CGameEditorPluginMap::EPlaceMode::Block;
+        }
         @mapType.CursorBlockModel = info;
         return true;
     }
 
     // ---------------------------------------------------------- random block
+
+    // The last block "Random block" put on the cursor, shown in the window.
+    BlockEntry@ lastRandom = null;
 
     void PickRandomBlock()
     {
@@ -189,7 +313,7 @@ namespace BlockVote
             UI::ShowNotification("WheelGPT Block Vote", "No blocks left, allow more categories.");
             return;
         }
-        SetCursor(b.id);
+        if (SetCursor(b.id)) @lastRandom = b;
     }
 
     // ---------------------------------------------------------- rolling
@@ -209,14 +333,13 @@ namespace BlockVote
         {
             auto b = RandomBlock(RolledIds());
             if (b is null) break;
-            rolled.InsertLast(VoteOption(b.id, b.id));
-            preshowQueue.InsertLast(i);
+            rolled.InsertLast(OptionFor(b));
         }
         if (rolled.Length < 2)
         {
             UI::ShowNotification("WheelGPT Block Vote", "Not enough blocks, allow more categories.");
         }
-        StartPreshow();
+        if (Setting_BlockVote_AutoPreshow) PreshowAll();
     }
 
     void RerollSlot(uint slot)
@@ -228,9 +351,13 @@ namespace BlockVote
             UI::ShowNotification("WheelGPT Block Vote", "No other blocks left, allow more categories.");
             return;
         }
-        @rolled[slot] = VoteOption(b.id, b.id);
-        if (preshowQueue.Find(slot) < 0) preshowQueue.InsertLast(slot);
-        StartPreshow();
+        @rolled[slot] = OptionFor(b);
+        // A manual reroll puts the new block on the cursor right away, ahead
+        // of a running preview.
+        int queued = preshowQueue.Find(slot);
+        if (queued >= 0) preshowQueue.RemoveAt(queued);
+        SetCursor(b.id);
+        if (preshowRunning) preshowIndex = slot;
     }
 
     void ClearRolled()
@@ -246,11 +373,28 @@ namespace BlockVote
         if (!preshowRunning) startnew(PreshowLoop);
     }
 
+    // Puts one candidate on the cursor for the preshow time. Replaces a
+    // preview that is running, also "Preview all".
+    void PreviewSlot(uint slot)
+    {
+        if (slot >= rolled.Length) return;
+        preshowQueue.RemoveRange(0, preshowQueue.Length);
+        preshowQueue.InsertLast(slot);
+        preshowSkip = preshowRunning;
+        StartPreshow();
+    }
+
     void PreshowAll()
     {
         preshowQueue.RemoveRange(0, preshowQueue.Length);
         for (uint i = 0; i < rolled.Length; i++) preshowQueue.InsertLast(i);
         StartPreshow();
+    }
+
+    void StopPreshow()
+    {
+        preshowQueue.RemoveRange(0, preshowQueue.Length);
+        preshowSkip = preshowRunning;
     }
 
     void PreshowLoop()
@@ -262,9 +406,13 @@ namespace BlockVote
             preshowQueue.RemoveAt(0);
             if (slot < 0 || uint(slot) >= rolled.Length) continue;
             preshowIndex = slot;
+            preshowSkip = false;
             SetCursor(rolled[slot].id);
-            sleep(Setting_BlockVote_PreshowSeconds * 1000);
+            // Wait frame by frame, so a new preview can cut this one short.
+            uint until = Time::Now + uint(Setting_BlockVote_PreshowSeconds) * 1000;
+            while (Time::Now < until && !preshowSkip) yield();
         }
+        preshowSkip = false;
         preshowIndex = -1;
         preshowRunning = false;
     }
@@ -286,13 +434,15 @@ namespace BlockVote
         {
             string optionId = options[i]["id"];
             string name = options[i]["name"];
-            auto o = VoteOption(optionId, name);
+            auto b = FindBlock(optionId);
+            auto o = VoteOption(optionId, name, b is null ? "" : b.path);
             o.votes = options[i]["votes"];
             live.InsertLast(o);
         }
         totalVotes = round["totalVotes"];
         remainingMs = uint(int(round["remainingMs"]));
         remainingAt = Time::Now;
+        if (id != roundId || remainingMs > durationMs) durationMs = remainingMs;
         roundId = id;
         running = state == "running";
 
@@ -309,6 +459,8 @@ namespace BlockVote
             if (winner >= 0 && uint(winner) < live.Length)
             {
                 @pending = live[winner];
+                @lastWinner = pending;
+                winnerShare = totalVotes > 0 ? float(pending.votes) / float(totalVotes) : -1.0f;
                 UI::ShowNotification("WheelGPT Block Vote", "Chat picked: " + pending.name);
             }
         }
@@ -326,6 +478,16 @@ namespace BlockVote
             return;
         }
         auto res = RequestJsonAsync(Net::HttpMethod::Get, "v1/plugin/block-vote");
+        if (res.code == 401)
+        {
+            status = "invalid_token";
+            return;
+        }
+        if (res.code == 0)
+        {
+            status = "unreachable";
+            return;
+        }
         if (!res.Success() || res.body is null)
         {
             DebugPrint("Block Vote: fetch failed (" + res.code + ").");
@@ -362,6 +524,7 @@ namespace BlockVote
         }
         // A new vote replaces a pick that was never applied.
         @pending = null;
+        StopPreshow();
         ClearRolled();
         ApplyRound(res.body);
     }
@@ -389,6 +552,18 @@ namespace BlockVote
             UI::ShowNotification("WheelGPT Block Vote", "Selected the block chat picked: " + pending.name);
             @pending = null;
         }
+    }
+
+    // Puts the last winner on the cursor again.
+    void SelectLastWinner()
+    {
+        if (lastWinner is null) return;
+        SetCursor(lastWinner.id);
+    }
+
+    void DismissPending()
+    {
+        @pending = null;
     }
 
     // Safe to switch the cursor block: placing, not dragging, not testing,
@@ -462,9 +637,12 @@ namespace BlockVote
     UI::InputBlocking OnKey(bool down, VirtualKey key)
     {
         lastInput = Time::Now;
-        if (down && key == Setting_BlockVote_ApplyKey && pending !is null && InEditor())
+        if (down && key == Setting_BlockVote_ApplyKey && InEditor())
         {
-            ApplyPending();
+            // Selects the pending winner, or the last one again.
+            if (pending !is null) ApplyPending();
+            else if (lastWinner !is null) SelectLastWinner();
+            else return UI::InputBlocking::DoNothing;
             return UI::InputBlocking::Block;
         }
         return UI::InputBlocking::DoNothing;
@@ -472,9 +650,16 @@ namespace BlockVote
 
     // ---------------------------------------------------------- texts
 
+    bool IsReady()
+    {
+        return Settings_Token.Length > 0 && status == "ready";
+    }
+
     string StatusMessage()
     {
         if (Settings_Token.Length == 0) return "Set your WheelGPT token in the plugin settings to start votes.";
+        if (status == "invalid_token") return "WheelGPT does not accept your token. Create a new one on your WheelGPT dashboard and paste it in the plugin settings.";
+        if (status == "unreachable") return "WheelGPT is not reachable. Check your internet connection or the Backend URL in the plugin settings.";
         if (status == "missing_scope") return "WheelGPT needs permission to create polls. Connect Block Vote on wheelgpt.dev/dashboard.";
         if (status == "not_affiliate") return "Twitch polls are only available for Affiliates and Partners.";
         if (status == "unavailable") return "Block votes are not available on this WheelGPT server.";
@@ -489,167 +674,27 @@ namespace BlockVote
         return (remainingMs - elapsed + 999) / 1000;
     }
 
+    // Time left of the running vote, 1 at the start, 0 at the end.
+    float RemainingFraction()
+    {
+        if (durationMs == 0) return 0;
+        uint elapsed = Time::Now - remainingAt;
+        if (elapsed >= remainingMs) return 0;
+        return float(remainingMs - elapsed) / float(durationMs);
+    }
+
     string KeyName()
     {
         return tostring(Setting_BlockVote_ApplyKey);
     }
 
-    // ---------------------------------------------------------- windows
-
-    void RenderWindow()
+    string AutoSelectHint()
     {
-        if (!Setting_BlockVote_ShowWindow || !InEditor()) return;
-        UI::SetNextWindowSize(380, 0, UI::Cond::FirstUseEver);
-        if (!UI::Begin("WheelGPT Block Vote", Setting_BlockVote_ShowWindow, UI::WindowFlags::NoCollapse | UI::WindowFlags::AlwaysAutoResize))
+        switch (Setting_BlockVote_AutoSelect)
         {
-            UI::End();
-            return;
+            case BlockVoteAutoSelect::WhenIdle: return "Selected automatically when you stop moving, or press " + KeyName() + ".";
+            case BlockVoteAutoSelect::Always: return "Selected right away.";
         }
-
-        // Random block, works without WheelGPT.
-        UI::Text("Random block");
-        if (UI::Button(Icons::Random + " Random block")) PickRandomBlock();
-        UI::SameLine();
-        UI::TextDisabled(palette.Length + " blocks");
-        if (UI::CollapsingHeader("Categories"))
-        {
-            for (uint i = 0; i < categories.Length; i++)
-            {
-                bool allowed = !IsExcluded(categories[i]);
-                bool next = UI::Checkbox(categories[i], allowed);
-                if (next != allowed) SetExcluded(categories[i], !next);
-            }
-            if (UI::Button(Icons::Refresh + " Reload blocks")) LoadPalette();
-        }
-
-        UI::Separator();
-        UI::Text("Chat vote");
-        string reason = StatusMessage();
-        bool ready = reason.Length == 0;
-
-        if (pending !is null)
-        {
-            UI::Text("\\$0f0Chat picked: \\$z" + pending.name);
-            if (UI::Button(Icons::Check + " Apply (" + KeyName() + ")")) ApplyPending();
-            UI::SameLine();
-            if (UI::Button(Icons::Times + " Dismiss")) @pending = null;
-        }
-
-        if (running)
-        {
-            UI::Text("Vote running, " + RemainingSeconds() + "s left, " + totalVotes + " votes");
-            RenderTally();
-            UI::BeginDisabled(busy);
-            if (UI::Button(Icons::Times + " Cancel vote")) startnew(CancelVote);
-            UI::EndDisabled();
-        }
-        else
-        {
-            Setting_BlockVote_Options = UI::SliderInt("Blocks", Setting_BlockVote_Options, 2, 5);
-            Setting_BlockVote_Duration = UI::SliderInt("Seconds", Setting_BlockVote_Duration, 15, 300);
-
-            if (UI::Button(Icons::Random + (rolled.Length == 0 ? " Randomize" : " Reroll all"))) RollAll();
-            if (rolled.Length > 0)
-            {
-                UI::SameLine();
-                UI::BeginDisabled(preshowRunning);
-                if (UI::Button(Icons::Eye + " Preshow")) PreshowAll();
-                UI::EndDisabled();
-                UI::SameLine();
-                if (UI::Button(Icons::Times + " Clear")) ClearRolled();
-            }
-            for (uint i = 0; i < rolled.Length; i++)
-            {
-                if (UI::Button(Icons::Random + "##reroll" + i)) RerollSlot(i);
-                UI::SameLine();
-                string marker = int(i) == preshowIndex ? "\\$ff0" + Icons::Eye + " " : "";
-                UI::Text(marker + (i + 1) + "  " + rolled[i].name);
-            }
-
-            if (!ready) UI::TextWrapped("\\$f80" + reason);
-            UI::BeginDisabled(!ready || busy || rolled.Length < 2);
-            if (UI::Button(Icons::Play + " Start vote (" + Setting_BlockVote_Duration + "s)")) startnew(StartVote);
-            UI::EndDisabled();
-        }
-        UI::End();
+        return "Press " + KeyName() + " to select it.";
     }
-
-    void RenderTally()
-    {
-        for (uint i = 0; i < live.Length; i++)
-        {
-            float fraction = totalVotes > 0 ? float(live[i].votes) / float(totalVotes) : 0.0f;
-            UI::ProgressBar(fraction, vec2(-1, 0), (i + 1) + "  " + live[i].name + "  (" + live[i].votes + ")");
-        }
-    }
-
-    // The on-screen overlay viewers see on stream.
-    void RenderOverlay()
-    {
-        if (!Setting_BlockVote_ShowOverlay || !InEditor()) return;
-        bool show = preshowIndex >= 0 || running || pending !is null || rolled.Length > 0;
-        if (!show) return;
-
-        UI::SetNextWindowPos(40, 200, UI::Cond::FirstUseEver);
-        int flags = UI::WindowFlags::NoTitleBar | UI::WindowFlags::AlwaysAutoResize | UI::WindowFlags::NoCollapse
-            | UI::WindowFlags::NoFocusOnAppearing | UI::WindowFlags::NoDocking;
-        if (UI::Begin("WheelGPT Block Vote##overlay", flags))
-        {
-            UI::PushFontSize(20);
-            if (pending !is null)
-            {
-                UI::Text(Icons::Trophy + " Chat picked: \\$0f0" + pending.name);
-                UI::PopFontSize();
-                UI::TextDisabled("Applied when you are idle, or press " + KeyName());
-                UI::PushFontSize(20);
-            }
-            else if (running)
-            {
-                UI::Text(Icons::Twitch + " Vote for the next block!  \\$aaa" + RemainingSeconds() + "s");
-                UI::PopFontSize();
-                RenderTally();
-                UI::PushFontSize(20);
-            }
-            else if (preshowIndex >= 0 && uint(preshowIndex) < rolled.Length)
-            {
-                UI::Text("Option " + (preshowIndex + 1) + "/" + rolled.Length + "  \\$ff0" + rolled[preshowIndex].name);
-            }
-            else
-            {
-                UI::Text("Next block candidates");
-                UI::PopFontSize();
-                for (uint i = 0; i < rolled.Length; i++) UI::Text((i + 1) + "  " + rolled[i].name);
-                UI::PushFontSize(20);
-            }
-            UI::PopFontSize();
-        }
-        UI::End();
-    }
-}
-
-// ---------------------------------------------------------- callbacks
-
-void RenderMenu()
-{
-    if (!Setting_BlockVote_Enabled) return;
-    if (UI::MenuItem(Icons::Cube + " WheelGPT Block Vote", "", Setting_BlockVote_ShowWindow))
-    {
-        Setting_BlockVote_ShowWindow = !Setting_BlockVote_ShowWindow;
-    }
-}
-
-void RenderInterface()
-{
-    BlockVote::RenderWindow();
-}
-
-void Render()
-{
-    BlockVote::TrackInput();
-    BlockVote::RenderOverlay();
-}
-
-UI::InputBlocking OnKeyPress(bool down, VirtualKey key)
-{
-    return BlockVote::OnKey(down, key);
 }
