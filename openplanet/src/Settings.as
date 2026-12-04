@@ -13,19 +13,21 @@ bool Setting_EnableRooms = true;
 [Setting category="Block Vote" name="Enable Block Vote" description="Off by default. Shows the Block Vote window in the map editor: pick a random block, or let your Twitch viewers vote on the next block in a Twitch poll."]
 bool Setting_BlockVote_Enabled = false;
 
-[Setting category="Block Vote" name="Show window" description="Show the Block Vote window while you are in the editor. Also toggled in the Openplanet menu."]
+[Setting category="Block Vote" name="Show window" description="Show the Block Vote window while you are in the editor. Also toggled in the Openplanet menu: Plugins > WheelGPT Block Vote."]
 bool Setting_BlockVote_ShowWindow = true;
 
-[Setting category="Block Vote" name="Number of blocks" min=2 max=5 description="How many blocks are rolled for a vote (Twitch polls allow at most 5)."]
+// Changed in the window (gear button), so not listed in the settings.
+// The names stay as they are, so saved values are kept.
+[Setting hidden]
 int Setting_BlockVote_Options = 4;
 
-[Setting category="Block Vote" name="Vote duration (seconds)" min=15 max=300]
+[Setting hidden]
 int Setting_BlockVote_Duration = 60;
 
-[Setting category="Block Vote" name="Preview all after rolling" description="After rolling, put each candidate on your cursor one after another, so viewers see the blocks in your map. Off: use the eye button of a candidate."]
+[Setting hidden]
 bool Setting_BlockVote_AutoPreshow = true;
 
-[Setting category="Block Vote" name="Preview per block (seconds)" min=1 max=10 description="How long a candidate stays on your cursor when previewed."]
+[Setting hidden]
 int Setting_BlockVote_PreshowSeconds = 3;
 
 [Setting category="Block Vote" name="Auto-select winner" description="Off: you apply the winner yourself. When idle: the winner is selected as soon as you are not placing, dragging or testing. Always: right away."]

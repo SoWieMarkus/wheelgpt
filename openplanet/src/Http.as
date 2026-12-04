@@ -6,14 +6,15 @@ string GetBackendUrl(string endpoint)
     return url + endpoint;
 }
 
-// Sends one request to the WheelGPT API and returns the status code.
-int SendRequestAsync(Net::HttpMethod method, const string &in path, const Json::Value &in data, bool hasBody)
+// Sends one request to the WheelGPT API and waits for the answer. An empty
+// body sends no body. Warns about an invalid token (401).
+Net::HttpRequest@ RunRequestAsync(Net::HttpMethod method, const string &in path, const string &in body)
 {
     auto request = Net::HttpRequest();
     request.Method = method;
-    if (hasBody)
+    if (body.Length > 0)
     {
-        request.Body = Json::Write(data);
+        request.Body = body;
         request.Headers['Content-Type'] = 'application/json';
     }
     request.Headers['Accept'] = 'application/json';
@@ -26,13 +27,18 @@ int SendRequestAsync(Net::HttpMethod method, const string &in path, const Json::
         yield();
     }
 
-    int responseCode = request.ResponseCode();
-    if (responseCode == 401)
+    if (request.ResponseCode() == 401)
     {
         UI::ShowNotification(Icons::ExclamationTriangle + " WheelGPT", "Your WheelGPT Token is not valid. Please request a new one on https://wheelgpt.dev", UI::HSV(.1, .8, .8));
         DebugPrint("Please set a valid token.");
     }
-    return responseCode;
+    return request;
+}
+
+// Sends one request and returns the status code.
+int SendRequestAsync(Net::HttpMethod method, const string &in path, const Json::Value &in data, bool hasBody)
+{
+    return RunRequestAsync(method, path, hasBody ? Json::Write(data) : "").ResponseCode();
 }
 
 // The answer of a request whose response body is needed.
@@ -63,22 +69,7 @@ class ApiResponse
 // requests without a body.
 ApiResponse@ RequestJsonAsync(Net::HttpMethod method, const string &in path, const Json::Value@ data = null)
 {
-    auto request = Net::HttpRequest();
-    request.Method = method;
-    if (data !is null)
-    {
-        request.Body = Json::Write(data);
-        request.Headers['Content-Type'] = 'application/json';
-    }
-    request.Headers['Accept'] = 'application/json';
-    request.Headers['Authorization'] = 'Bearer ' + Settings_Token;
-    request.Url = GetBackendUrl(path);
-    request.Start();
-
-    while(!request.Finished())
-    {
-        yield();
-    }
+    auto request = RunRequestAsync(method, path, data is null ? "" : Json::Write(data));
 
     ApiResponse res;
     res.code = request.ResponseCode();
@@ -93,10 +84,6 @@ ApiResponse@ RequestJsonAsync(Net::HttpMethod method, const string &in path, con
         {
             DebugPrint("Could not parse the response of " + path + ": " + getExceptionInfo());
         }
-    }
-    if (res.code == 401)
-    {
-        UI::ShowNotification(Icons::ExclamationTriangle + " WheelGPT", "Your WheelGPT Token is not valid. Please request a new one on https://wheelgpt.dev", UI::HSV(.1, .8, .8));
     }
     return res;
 }

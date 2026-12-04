@@ -17,18 +17,13 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Zip openplanet folder
-        run: |
-          cd openplanet
-          zip -r ../wheelgpt.zip .
-          cd ..
-
-      - name: Rename zip to .op
-        run: mv wheelgpt.zip wheelgpt.op
+      # Packs info.toml and src/*.as, the same as `make plugin` locally.
+      - name: Pack plugin
+        run: make plugin
 
       - name: Create Release and Upload .op
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
-          files: wheelgpt.op
+          files: openplanet/build/wheelgpt.op
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

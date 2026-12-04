@@ -60,8 +60,9 @@ export const fr: Messages = {
       <>
         Je suis un bot Twitch conçu spécialement pour les streamers Trackmania. Grâce à moi, tes
         viewers peuvent toujours voir sur quelle map tu joues. Ils peuvent aussi deviner ton
-        prochain record personnel. Pour que tout fonctionne bien, installe le {plugin}. Curieux ?
-        Alors ajoute WheelGPT à ta chaîne dès maintenant !
+        prochain record personnel et, dans l'éditeur de maps, voter pour ton prochain bloc. Pour que
+        tout fonctionne bien, installe le {plugin}. Curieux ? Alors ajoute WheelGPT à ta chaîne dès
+        maintenant !
       </>
     ),
     pluginName: "plugin OpenPlanet",
@@ -227,7 +228,8 @@ export const fr: Messages = {
     blockVoteIntro:
       "Laisse le chat choisir le prochain bloc dans l'éditeur. Le plugin tire quelques blocs au hasard, les montre en stream et lance un sondage Twitch. Le gagnant arrive sur ton curseur.",
     blockVoteStatus: {
-      ready: "Prêt : lance un vote depuis le plugin dans l'éditeur",
+      ready:
+        "Prêt : active Block Vote dans le plugin (Settings → WheelGPT Plugin → Block Vote) et lance un vote dans l'éditeur",
       missing_scope: "Il manque l'autorisation de créer des sondages",
       not_affiliate: "Les sondages Twitch sont réservés aux Affiliés et Partenaires",
       unavailable: "Non disponible sur ce serveur",
@@ -294,7 +296,17 @@ export const fr: Messages = {
           réglages. Nous demandons à Twitch une seule autorisation, <code>channel:bot</code>, pour
           que le compte bot WheelGPT puisse lire et écrire dans le chat de ta chaîne. Le jeton
           d'accès que Twitch nous donne lors de la connexion sert une seule fois à savoir qui tu es,
-          puis il est supprimé ; il n'est jamais enregistré.
+          puis il est supprimé.
+        </p>
+        <p>
+          Uniquement si tu connectes Block Vote sur ton tableau de bord, nous demandons aussi{" "}
+          <code>channel:manage:polls</code>, pour que WheelGPT puisse créer des sondages sur ta
+          chaîne. Pour cela, nous enregistrons le jeton de rafraîchissement que Twitch nous donne,
+          chiffré (AES-GCM), et ne l'utilisons que pour lancer et terminer les sondages Block Vote.
+          Si tu déconnectes Block Vote, nous le révoquons chez Twitch et le supprimons ; si tu
+          supprimes ton compte, il est supprimé aussi. De chaque vote, nous gardons les noms des
+          blocs, le nombre de votes par bloc et le gagnant. Qui a voté pour quoi ne nous est jamais
+          transmis.
         </p>
         <p>
           La connexion crée un cookie, <code>wgpt_session</code>, qui te garde connecté jusqu'à 30

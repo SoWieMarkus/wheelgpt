@@ -64,9 +64,9 @@ export const en = {
     intro: (plugin: ReactNode) => (
       <>
         I am a Twitch bot made especially for Trackmania streamers. With me, your viewers can always
-        check which map you are currently playing. They can also guess your next personal best time.
-        To make everything run smoothly, you should install the {plugin}. Curious? Then add WheelGPT
-        to your channel now!
+        check which map you are currently playing. They can also guess your next personal best time,
+        and in the map editor they can vote on your next block. To make everything run smoothly, you
+        should install the {plugin}. Curious? Then add WheelGPT to your channel now!
       </>
     ),
     pluginName: "OpenPlanet Plugin",
@@ -230,7 +230,8 @@ export const en = {
     blockVoteIntro:
       "Let chat pick the next block in the map editor. The plugin rolls a few blocks, shows them on stream and starts a Twitch poll. The winner lands on your cursor.",
     blockVoteStatus: {
-      ready: "Ready: start a vote from the plugin in the editor",
+      ready:
+        "Ready: turn on Block Vote in the plugin (Settings → WheelGPT Plugin → Block Vote) and start a vote in the editor",
       missing_scope: "Needs permission to create polls",
       not_affiliate: "Twitch polls need Affiliate or Partner",
       unavailable: "Not available on this server",
@@ -296,7 +297,15 @@ export const en = {
           the URL of your profile picture, together with your settings. We ask Twitch for one
           permission, <code>channel:bot</code>, so the WheelGPT bot account may read and write chat
           in your channel. The access token Twitch gives us during login is used once to find out
-          who you are and is then discarded; it is never stored.
+          who you are and is then discarded.
+        </p>
+        <p>
+          Only if you connect Block Vote on your dashboard, we also ask for{" "}
+          <code>channel:manage:polls</code>, so WheelGPT can create polls in your channel. For this
+          we store the refresh token Twitch gives us, encrypted (AES-GCM), and use it only to start
+          and end Block Vote polls. Disconnecting Block Vote revokes it at Twitch and deletes it;
+          deleting your account deletes it too. Of each vote we keep the block names, the number of
+          votes per block and the winner. Who voted for what is never sent to us.
         </p>
         <p>
           Logging in sets one cookie, <code>wgpt_session</code>, that keeps you logged in for up to

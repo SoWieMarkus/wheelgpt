@@ -82,12 +82,12 @@ namespace BlockVote
     // can select it again after picking another block by accident.
     VoteOption@ lastWinner = null;
 
-    // Preshow: the slots still to show and the one on the cursor now.
-    array<int> preshowQueue;
-    int preshowIndex = -1;
-    bool preshowRunning = false;
+    // Preview: the slots still to show and the one on the cursor now.
+    array<int> previewQueue;
+    int previewIndex = -1;
+    bool previewRunning = false;
     // Ends the block shown now early, set by a new preview or "Stop preview".
-    bool preshowSkip = false;
+    bool previewSkip = false;
 
     bool busy = false;
     bool fetchNow = true;
@@ -214,37 +214,59 @@ namespace BlockVote
         DebugPrint("Block Vote: loaded " + palette.Length + " blocks in " + categories.Length + " categories.");
     }
 
+    // The excluded categories, kept in memory: the setting string is only
+    // split again after it changed (SaveExcluded, OnSettingsChanged).
+    array<string> excludedCache;
+    bool excludedLoaded = false;
+
+    array<string>@ Excluded()
+    {
+        if (!excludedLoaded)
+        {
+            excludedCache.RemoveRange(0, excludedCache.Length);
+            auto list = Setting_BlockVote_ExcludedCategories.Split("|");
+            for (uint i = 0; i < list.Length; i++)
+            {
+                if (list[i].Length > 0) excludedCache.InsertLast(list[i]);
+            }
+            excludedLoaded = true;
+        }
+        return excludedCache;
+    }
+
+    void SaveExcluded(const array<string> &in list)
+    {
+        Setting_BlockVote_ExcludedCategories = Text::Join(list, "|");
+        excludedLoaded = false;
+    }
+
     bool IsExcluded(const string &in category)
     {
-        return Setting_BlockVote_ExcludedCategories.Split("|").Find(category) >= 0;
+        return Excluded().Find(category) >= 0;
     }
 
     void SetExcluded(const string &in category, bool excluded)
     {
-        auto list = Setting_BlockVote_ExcludedCategories.Split("|");
+        array<string> list = Excluded();
         int at = list.Find(category);
         if (excluded && at < 0) list.InsertLast(category);
         if (!excluded && at >= 0) list.RemoveAt(at);
-        array<string> clean;
-        for (uint i = 0; i < list.Length; i++)
-        {
-            if (list[i].Length > 0) clean.InsertLast(list[i]);
-        }
-        Setting_BlockVote_ExcludedCategories = Text::Join(clean, "|");
+        SaveExcluded(list);
     }
 
     void SetAllExcluded(bool excluded)
     {
-        Setting_BlockVote_ExcludedCategories = excluded ? Text::Join(categories, "|") : "";
+        array<string> list;
+        if (excluded) list = categories;
+        SaveExcluded(list);
     }
 
     int AllowedBlockCount()
     {
-        auto excluded = Setting_BlockVote_ExcludedCategories.Split("|");
         int count = 0;
         for (uint i = 0; i < categories.Length; i++)
         {
-            if (excluded.Find(categories[i]) < 0) count += categoryCounts[i];
+            if (!IsExcluded(categories[i])) count += categoryCounts[i];
         }
         return count;
     }
@@ -252,7 +274,7 @@ namespace BlockVote
     // A random block of an allowed category that is not in taken.
     BlockEntry@ RandomBlock(const array<string> &in taken)
     {
-        auto excluded = Setting_BlockVote_ExcludedCategories.Split("|");
+        auto excluded = Excluded();
         array<BlockEntry@> pool;
         for (uint i = 0; i < palette.Length; i++)
         {
@@ -316,7 +338,7 @@ namespace BlockVote
     void RollAll()
     {
         rolled.RemoveRange(0, rolled.Length);
-        preshowQueue.RemoveRange(0, preshowQueue.Length);
+        previewQueue.RemoveRange(0, previewQueue.Length);
         for (int i = 0; i < Setting_BlockVote_Options; i++)
         {
             auto b = RandomBlock(RolledIds());
@@ -327,7 +349,7 @@ namespace BlockVote
         {
             UI::ShowNotification("WheelGPT Block Vote", "Not enough blocks, allow more categories.");
         }
-        if (Setting_BlockVote_AutoPreshow) PreshowAll();
+        if (Setting_BlockVote_AutoPreshow) PreviewAll();
     }
 
     void RerollSlot(uint slot)
@@ -342,16 +364,16 @@ namespace BlockVote
         @rolled[slot] = OptionFor(b);
         // A manual reroll puts the new block on the cursor right away, ahead
         // of a running preview.
-        int queued = preshowQueue.Find(slot);
-        if (queued >= 0) preshowQueue.RemoveAt(queued);
+        int queued = previewQueue.Find(slot);
+        if (queued >= 0) previewQueue.RemoveAt(queued);
         SetCursor(b.id);
-        if (preshowRunning) preshowIndex = slot;
+        if (previewRunning) previewIndex = slot;
     }
 
     void ClearRolled()
     {
         rolled.RemoveRange(0, rolled.Length);
-        preshowQueue.RemoveRange(0, preshowQueue.Length);
+        previewQueue.RemoveRange(0, previewQueue.Length);
     }
 
     // The blocks the preview shows: the vote's options while it runs,
@@ -362,55 +384,55 @@ namespace BlockVote
         return rolled;
     }
 
-    void StartPreshow()
+    void StartPreview()
     {
-        if (!preshowRunning) startnew(PreshowLoop);
+        if (!previewRunning) startnew(PreviewLoop);
     }
 
-    // Puts one candidate on the cursor for the preshow time. Replaces a
+    // Puts one candidate on the cursor for the preview time. Replaces a
     // preview that is running, also "Preview all".
     void PreviewSlot(uint slot)
     {
         if (slot >= PreviewOptions().Length) return;
-        preshowQueue.RemoveRange(0, preshowQueue.Length);
-        preshowQueue.InsertLast(slot);
-        preshowSkip = preshowRunning;
-        StartPreshow();
+        previewQueue.RemoveRange(0, previewQueue.Length);
+        previewQueue.InsertLast(slot);
+        previewSkip = previewRunning;
+        StartPreview();
     }
 
-    void PreshowAll()
+    void PreviewAll()
     {
-        preshowQueue.RemoveRange(0, preshowQueue.Length);
-        for (uint i = 0; i < PreviewOptions().Length; i++) preshowQueue.InsertLast(i);
-        StartPreshow();
+        previewQueue.RemoveRange(0, previewQueue.Length);
+        for (uint i = 0; i < PreviewOptions().Length; i++) previewQueue.InsertLast(i);
+        StartPreview();
     }
 
-    void StopPreshow()
+    void StopPreview()
     {
-        preshowQueue.RemoveRange(0, preshowQueue.Length);
-        preshowSkip = preshowRunning;
+        previewQueue.RemoveRange(0, previewQueue.Length);
+        previewSkip = previewRunning;
     }
 
-    void PreshowLoop()
+    void PreviewLoop()
     {
-        preshowRunning = true;
-        while (preshowQueue.Length > 0)
+        previewRunning = true;
+        while (previewQueue.Length > 0)
         {
-            int slot = preshowQueue[0];
-            preshowQueue.RemoveAt(0);
+            int slot = previewQueue[0];
+            previewQueue.RemoveAt(0);
             // Looked up each time: the live options are replaced on every fetch.
             auto options = PreviewOptions();
             if (slot < 0 || uint(slot) >= options.Length) continue;
-            preshowIndex = slot;
-            preshowSkip = false;
+            previewIndex = slot;
+            previewSkip = false;
             SetCursor(options[slot].id);
             // Wait frame by frame, so a new preview can cut this one short.
             uint until = Time::Now + uint(Setting_BlockVote_PreshowSeconds) * 1000;
-            while (Time::Now < until && !preshowSkip) yield();
+            while (Time::Now < until && !previewSkip) yield();
         }
-        preshowSkip = false;
-        preshowIndex = -1;
-        preshowRunning = false;
+        previewSkip = false;
+        previewIndex = -1;
+        previewRunning = false;
     }
 
     void ApplyRound(Json::Value@ round)
@@ -520,7 +542,7 @@ namespace BlockVote
         // winner: F6 and "Select" wait for the new result.
         @pending = null;
         @lastWinner = null;
-        StopPreshow();
+        StopPreview();
         ClearRolled();
         ApplyRound(res.body);
     }
@@ -585,7 +607,7 @@ namespace BlockVote
 
     void TryAutoApply()
     {
-        if (pending is null || preshowRunning) return;
+        if (pending is null || previewRunning) return;
         if (Setting_BlockVote_AutoSelect == BlockVoteAutoSelect::Always
             || (Setting_BlockVote_AutoSelect == BlockVoteAutoSelect::WhenIdle && IsEditorIdle()))
         {

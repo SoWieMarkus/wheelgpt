@@ -58,7 +58,7 @@ namespace BlockVote
         {
             auto o = live[i];
             float fraction = totalVotes > 0 ? float(o.votes) / float(totalVotes) : 0.0f;
-            bool previewing = previewButtons && int(i) == preshowIndex;
+            bool previewing = previewButtons && int(i) == previewIndex;
             float rowX = UI::GetCursorPos().x;
             UI::Text("\\$a7f" + (i + 1) + (previewing ? "\\$ff0  " : "\\$z  ") + Shorten(o.name, Math::Max(maxNameChars, 8)));
             UI::SameLine(rowX + votesColumn);
@@ -179,7 +179,7 @@ namespace BlockVote
             for (uint i = 0; i < rolled.Length; i++)
             {
                 auto o = rolled[i];
-                bool previewing = int(i) == preshowIndex;
+                bool previewing = int(i) == previewIndex;
                 UI::TableNextRow();
 
                 UI::TableNextColumn();
@@ -231,12 +231,12 @@ namespace BlockVote
     // "Preview all", or "Stop preview" while a preview runs.
     void RenderPreviewAllButton()
     {
-        if (preshowRunning)
+        if (previewRunning)
         {
-            if (UI::Button(Icons::Stop + " Stop preview")) StopPreshow();
+            if (UI::Button(Icons::Stop + " Stop preview")) StopPreview();
             return;
         }
-        if (UI::Button(Icons::Eye + " Preview all")) PreshowAll();
+        if (UI::Button(Icons::Eye + " Preview all")) PreviewAll();
         Tooltip("Put each block on your cursor for " + Setting_BlockVote_PreshowSeconds + "s");
     }
 
@@ -353,6 +353,7 @@ void Render()
 void OnSettingsChanged()
 {
     BlockVote::fetchNow = true;
+    BlockVote::excludedLoaded = false;
 }
 
 UI::InputBlocking OnKeyPress(bool down, VirtualKey key)
