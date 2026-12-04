@@ -354,6 +354,14 @@ namespace BlockVote
         preshowQueue.RemoveRange(0, preshowQueue.Length);
     }
 
+    // The blocks the preview shows: the vote's options while it runs,
+    // otherwise the rolled candidates.
+    array<VoteOption@>@ PreviewOptions()
+    {
+        if (running) return live;
+        return rolled;
+    }
+
     void StartPreshow()
     {
         if (!preshowRunning) startnew(PreshowLoop);
@@ -363,7 +371,7 @@ namespace BlockVote
     // preview that is running, also "Preview all".
     void PreviewSlot(uint slot)
     {
-        if (slot >= rolled.Length) return;
+        if (slot >= PreviewOptions().Length) return;
         preshowQueue.RemoveRange(0, preshowQueue.Length);
         preshowQueue.InsertLast(slot);
         preshowSkip = preshowRunning;
@@ -373,7 +381,7 @@ namespace BlockVote
     void PreshowAll()
     {
         preshowQueue.RemoveRange(0, preshowQueue.Length);
-        for (uint i = 0; i < rolled.Length; i++) preshowQueue.InsertLast(i);
+        for (uint i = 0; i < PreviewOptions().Length; i++) preshowQueue.InsertLast(i);
         StartPreshow();
     }
 
@@ -390,10 +398,12 @@ namespace BlockVote
         {
             int slot = preshowQueue[0];
             preshowQueue.RemoveAt(0);
-            if (slot < 0 || uint(slot) >= rolled.Length) continue;
+            // Looked up each time: the live options are replaced on every fetch.
+            auto options = PreviewOptions();
+            if (slot < 0 || uint(slot) >= options.Length) continue;
             preshowIndex = slot;
             preshowSkip = false;
-            SetCursor(rolled[slot].id);
+            SetCursor(options[slot].id);
             // Wait frame by frame, so a new preview can cut this one short.
             uint until = Time::Now + uint(Setting_BlockVote_PreshowSeconds) * 1000;
             while (Time::Now < until && !preshowSkip) yield();
@@ -506,8 +516,10 @@ namespace BlockVote
             fetchNow = true;
             return;
         }
-        // A new vote replaces a pick that was never applied.
+        // A new vote replaces a pick that was never applied, and the last
+        // winner: F6 and "Select" wait for the new result.
         @pending = null;
+        @lastWinner = null;
         StopPreshow();
         ClearRolled();
         ApplyRound(res.body);

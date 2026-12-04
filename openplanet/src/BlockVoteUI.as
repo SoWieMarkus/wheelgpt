@@ -47,19 +47,28 @@ namespace BlockVote
     // right) and a thin bar below. The text is not drawn inside the bar:
     // ImGui puts progress bar text right after the filled part, so it would
     // jump around whenever the votes change.
-    void RenderTally(float width, float barHeight)
+    // With previewButtons, each row gets an eye button that puts the block on
+    // the cursor.
+    void RenderTally(float width, float barHeight, bool previewButtons = false)
     {
-        float votesColumn = width * 0.76f;
+        float votesColumn = width * (previewButtons ? 0.66f : 0.76f);
         int maxNameChars = int(width / (UI::GetTextLineHeight() * 0.55f)) - 6;
         UI::PushStyleColor(UI::Col::PlotHistogram, COLOR_TWITCH);
         for (uint i = 0; i < live.Length; i++)
         {
             auto o = live[i];
             float fraction = totalVotes > 0 ? float(o.votes) / float(totalVotes) : 0.0f;
+            bool previewing = previewButtons && int(i) == preshowIndex;
             float rowX = UI::GetCursorPos().x;
-            UI::Text("\\$a7f" + (i + 1) + "\\$z  " + Shorten(o.name, Math::Max(maxNameChars, 8)));
+            UI::Text("\\$a7f" + (i + 1) + (previewing ? "\\$ff0  " : "\\$z  ") + Shorten(o.name, Math::Max(maxNameChars, 8)));
             UI::SameLine(rowX + votesColumn);
             UI::Text(o.votes + "  \\$bbb" + Percent(o.votes));
+            if (previewButtons)
+            {
+                UI::SameLine(rowX + width - 28);
+                if (UI::Button(Icons::Eye + "##livepreview" + i)) PreviewSlot(i);
+                Tooltip("Put it on your cursor for " + Setting_BlockVote_PreshowSeconds + "s, so viewers see it in your map");
+            }
             UI::ProgressBar(fraction, vec2(width, barHeight), "");
         }
         UI::PopStyleColor();
@@ -152,7 +161,8 @@ namespace BlockVote
     {
         UI::TextDisabled("Roll random blocks, show them to chat, then let chat vote.");
         UI::BeginDisabled(palette.Length == 0);
-        if (ColoredButton(Icons::Random + " Roll " + Setting_BlockVote_Options + " blocks", COLOR_TWITCH)) RollAll();
+        if (ColoredButton(Icons::Random + " New vote", COLOR_GO)) RollAll();
+        Tooltip("Rolls " + Setting_BlockVote_Options + " random blocks. Start the Twitch poll afterwards.");
         UI::EndDisabled();
         UI::SameLine();
         RenderVoteOptionsButton();
@@ -189,17 +199,10 @@ namespace BlockVote
             UI::EndTable();
         }
 
-        if (UI::Button(Icons::Refresh + " Reroll all")) RollAll();
+        if (UI::Button(Icons::Refresh + " Randomize again")) RollAll();
+        Tooltip("Roll new blocks for every slot");
         UI::SameLine();
-        if (preshowRunning)
-        {
-            if (UI::Button(Icons::Stop + " Stop preview")) StopPreshow();
-        }
-        else if (UI::Button(Icons::Eye + " Preview all"))
-        {
-            PreshowAll();
-        }
-        Tooltip("Put each block on your cursor for " + Setting_BlockVote_PreshowSeconds + "s");
+        RenderPreviewAllButton();
         UI::SameLine();
         if (UI::Button(Icons::Times + " Clear")) ClearRolled();
         UI::SameLine();
@@ -217,10 +220,24 @@ namespace BlockVote
         UI::PushStyleColor(UI::Col::PlotHistogram, Scale(COLOR_TWITCH, 0.7f));
         UI::ProgressBar(RemainingFraction(), vec2(TALLY_WIDTH, 4), "");
         UI::PopStyleColor();
-        RenderTally(TALLY_WIDTH, 8);
+        RenderTally(TALLY_WIDTH, 8, true);
+        RenderPreviewAllButton();
+        UI::SameLine();
         UI::BeginDisabled(busy);
         if (UI::Button(Icons::Times + " Cancel vote")) startnew(CancelVote);
         UI::EndDisabled();
+    }
+
+    // "Preview all", or "Stop preview" while a preview runs.
+    void RenderPreviewAllButton()
+    {
+        if (preshowRunning)
+        {
+            if (UI::Button(Icons::Stop + " Stop preview")) StopPreshow();
+            return;
+        }
+        if (UI::Button(Icons::Eye + " Preview all")) PreshowAll();
+        Tooltip("Put each block on your cursor for " + Setting_BlockVote_PreshowSeconds + "s");
     }
 
     void RenderPendingStage()
