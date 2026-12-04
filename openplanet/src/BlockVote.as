@@ -191,13 +191,18 @@ namespace BlockVote
         categoryCounts.RemoveRange(0, categoryCounts.Length);
         auto mapType = GetMapType();
         if (mapType is null) return;
+        uint withoutPage = 0;
         for (uint i = 0; i < mapType.BlockModels.Length; i++)
         {
             auto info = mapType.BlockModels[i];
             if (info is null) continue;
             string page = info.PageName;
             // Blocks without an inventory page are internal (pillars, ...).
-            if (page.Length == 0) continue;
+            if (page.Length == 0)
+            {
+                withoutPage++;
+                continue;
+            }
             auto folders = Folders(page);
             string category = CategoryOf(folders);
             string id = info.Name;
@@ -211,7 +216,8 @@ namespace BlockVote
         {
             categoryCounts[categories.Find(palette[i].category)]++;
         }
-        DebugPrint("Block Vote: loaded " + palette.Length + " blocks in " + categories.Length + " categories.");
+        DebugPrint("Block Vote: loaded " + palette.Length + " blocks in " + categories.Length + " categories ("
+            + mapType.BlockModels.Length + " block models, " + withoutPage + " without inventory page).");
     }
 
     // The excluded categories, kept in memory: the setting string is only
@@ -618,11 +624,30 @@ namespace BlockVote
     void Loop()
     {
         uint lastFetch = 0;
+        bool wasInEditor = false;
         while (true)
         {
             sleep(100);
-            if (!InEditor()) continue;
-            if (palette.Length == 0) LoadPalette();
+            if (!InEditor())
+            {
+                wasInEditor = false;
+                continue;
+            }
+            // The blocks depend on the map (environment, custom blocks): load
+            // them anew on every visit to the editor, not just once. Rolled
+            // candidates of the previous map may not exist in this one.
+            if (!wasInEditor)
+            {
+                wasInEditor = true;
+                StopPreview();
+                ClearRolled();
+                @lastRandom = null;
+                LoadPalette();
+            }
+            else if (palette.Length == 0)
+            {
+                LoadPalette();
+            }
 
             uint interval = running ? FETCH_RUNNING_MS : FETCH_IDLE_MS;
             if (fetchNow || Time::Now - lastFetch >= interval)
