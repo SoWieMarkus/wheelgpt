@@ -49,3 +49,44 @@ func TestOnErrorReportsChannel(t *testing.T) {
 		t.Errorf("OnError(%q, %q), want (chat/messages, 99)", endpoint, channel)
 	}
 }
+
+func TestDroppedChatMessage(t *testing.T) {
+	tests := []struct {
+		code        string
+		rateLimited bool
+	}{
+		{"msg_ratelimit", true},
+		{"msg_rate_limit", true},
+		{"msg_duplicate", false},
+		{"automod_held", false},
+	}
+	for _, tt := range tests {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/token" {
+				_, _ = w.Write([]byte(`{"access_token":"t","expires_in":3600}`))
+				return
+			}
+			_, _ = w.Write([]byte(`{"data":[{"is_sent":false,"drop_reason":{"code":"` + tt.code + `","message":"no"}}]}`))
+		}))
+		c := New("id", "secret")
+		c.HelixURL = srv.URL
+		c.AuthURL = srv.URL
+		err := c.SendChatMessage(context.Background(), "99", "bot", "hi")
+		srv.Close()
+		if err == nil {
+			t.Fatalf("%s: expected error", tt.code)
+		}
+		if got := IsRateLimited(err); got != tt.rateLimited {
+			t.Errorf("%s: IsRateLimited = %v, want %v", tt.code, got, tt.rateLimited)
+		}
+	}
+}
+
+func TestIsRateLimitedStatus(t *testing.T) {
+	if !IsRateLimited(&APIError{Status: http.StatusTooManyRequests}) {
+		t.Error("429 not rate limited")
+	}
+	if IsRateLimited(&APIError{Status: http.StatusForbidden}) {
+		t.Error("403 rate limited")
+	}
+}

@@ -69,6 +69,31 @@ func StatusOf(err error) int {
 	return 0
 }
 
+// DroppedError is a chat message Twitch accepted the request for but did
+// not post, for example because of a rate limit or AutoMod.
+type DroppedError struct {
+	Code    string
+	Message string
+}
+
+func (e *DroppedError) Error() string {
+	return fmt.Sprintf("twitch dropped chat message: %s: %s", e.Code, e.Message)
+}
+
+// IsRateLimited reports whether err means Twitch refused a request because
+// too many were sent, so trying again a moment later can succeed.
+func IsRateLimited(err error) bool {
+	if StatusOf(err) == http.StatusTooManyRequests {
+		return true
+	}
+	var dropped *DroppedError
+	if errors.As(err, &dropped) {
+		code := strings.ReplaceAll(strings.ToLower(dropped.Code), "_", "")
+		return strings.Contains(code, "ratelimit")
+	}
+	return false
+}
+
 // HasAppToken reports whether an app token was fetched successfully.
 func (c *Client) HasAppToken() bool {
 	c.mu.Lock()
@@ -303,11 +328,11 @@ func (c *Client) SendChatMessage(ctx context.Context, broadcasterID, senderID, m
 		return err
 	}
 	if len(res.Data) > 0 && !res.Data[0].IsSent {
-		reason := "unknown"
+		dropped := &DroppedError{Code: "unknown"}
 		if d := res.Data[0].DropReason; d != nil {
-			reason = d.Code + ": " + d.Message
+			dropped.Code, dropped.Message = d.Code, d.Message
 		}
-		return fmt.Errorf("twitch dropped chat message: %s", reason)
+		return dropped
 	}
 	return nil
 }

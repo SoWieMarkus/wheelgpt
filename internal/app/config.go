@@ -37,6 +37,9 @@ type Config struct {
 	LoginRateLimit int `env:"LOGIN_RATE_LIMIT" envDefault:"20"`
 	// PluginRateLimit is the number of plugin requests per channel and minute.
 	PluginRateLimit int `env:"PLUGIN_RATE_LIMIT" envDefault:"120"`
+	// ChatMinInterval is the minimum time between two chat messages the bot
+	// sends to the same channel, so Twitch does not drop them as too fast.
+	ChatMinInterval time.Duration `env:"CHAT_MIN_INTERVAL" envDefault:"1100ms"`
 	// TrustProxyHeaders uses X-Real-IP as client IP. Only enable it behind a
 	// reverse proxy that sets the header (the website's nginx does).
 	TrustProxyHeaders bool `env:"TRUST_PROXY_HEADERS" envDefault:"false"`

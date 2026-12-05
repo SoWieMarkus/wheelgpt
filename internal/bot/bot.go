@@ -155,6 +155,10 @@ func (b *Bot) Handle(ctx context.Context, c channel.Channel, msg Message) error 
 	if err != nil || reply == "" {
 		return err
 	}
+	// The reply may wait for an earlier message to the channel (see
+	// PacedSender), so it gets its own deadline.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
 	return b.Sender.Send(ctx, c.ID, Truncate(reply))
 }
 
