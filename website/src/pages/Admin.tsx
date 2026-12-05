@@ -184,11 +184,13 @@ function ChannelRow({
         <LiveBadge live={c.isLive} />
       </td>
       <td>
-        <span className="status-line small">
-          <span className={`dot dot--${c.chatSubscription}`} aria-hidden="true" />
-          {t.dashboard.chatStatus[c.chatSubscription] ?? c.chatSubscription}
+        <span className="admin-table__status">
+          <span className="status-line small">
+            <span className={`dot dot--${c.chatSubscription}`} aria-hidden="true" />
+            {t.dashboard.chatStatus[c.chatSubscription] ?? c.chatSubscription}
+          </span>
+          {!c.authorizedAt && <span className="muted small">{t.admin.legacy}</span>}
         </span>
-        {!c.authorizedAt && <span className="muted small"> · {t.admin.legacy}</span>}
       </td>
       <td>{c.blockVoteConnected ? t.admin.yes : "–"}</td>
       <td>{c.public ? t.admin.yes : t.admin.no}</td>

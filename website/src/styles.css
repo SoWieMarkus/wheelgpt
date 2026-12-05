@@ -754,9 +754,28 @@ img {
   vertical-align: middle;
 }
 
+.admin-table__status {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 13rem;
+  line-height: 1.3;
+}
+
+.admin-table__status .muted {
+  padding-left: 1.25rem;
+}
+
 .admin-table .status-line {
-  display: inline-flex;
+  align-items: flex-start;
+  gap: 0.6rem;
   font-weight: 500;
+}
+
+/* keep the dot round and centred on the first line when the label wraps */
+.admin-table .status-line .dot {
+  flex-shrink: 0;
+  margin-top: calc((1.3em - 0.65rem) / 2);
 }
 
 .admin-table__channel {
