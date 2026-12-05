@@ -117,7 +117,7 @@ func (c Config) validate() error {
 	return errors.Join(errs...)
 }
 
-var twitchID = regexp.MustCompile(`^[0-9]+$`)
+var twitchID = regexp.MustCompile(`^\d+$`)
 
 // TwitchEnabled reports whether Twitch credentials are configured.
 func (c Config) TwitchEnabled() bool { return c.TwitchClientID != "" }
