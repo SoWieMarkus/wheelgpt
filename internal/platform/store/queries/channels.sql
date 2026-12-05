@@ -102,3 +102,20 @@ ON CONFLICT ("channelId") DO UPDATE SET "chatSubscription" = excluded."chatSubsc
 
 -- name: DeleteChannelState :exec
 DELETE FROM "ChannelState" WHERE "channelId" = sqlc.arg(channel_id);
+
+-- name: ListAdminChannels :many
+SELECT c."id", c."login", c."displayName", c."profileImage", c."isLive", c."usagePublic", c."createdAt",
+       CAST(COALESCE(s."botEnabled", 1) AS BOOLEAN) AS "botEnabled",
+       CAST(COALESCE(s."chatSubscription", 'unknown') AS TEXT) AS "chatSubscription",
+       s."authorizedAt" AS "authorizedAt",
+       CAST(g."channelId" IS NOT NULL AS BOOLEAN) AS "blockVoteConnected"
+FROM "Channel" c
+LEFT JOIN "ChannelState" s ON s."channelId" = c."id"
+LEFT JOIN "BlockVoteGrant" g ON g."channelId" = c."id"
+WHERE (CAST(sqlc.arg(query) AS TEXT) = '' OR c."login" LIKE '%' || sqlc.arg(query) || '%' OR c."displayName" LIKE '%' || sqlc.arg(query) || '%' OR c."id" = sqlc.arg(query))
+ORDER BY c."isLive" DESC, lower(c."displayName"), c."id"
+LIMIT sqlc.arg(lim) OFFSET sqlc.arg(off);
+
+-- name: CountAdminChannels :one
+SELECT COUNT(*) FROM "Channel"
+WHERE (CAST(sqlc.arg(query) AS TEXT) = '' OR "login" LIKE '%' || sqlc.arg(query) || '%' OR "displayName" LIKE '%' || sqlc.arg(query) || '%' OR "id" = sqlc.arg(query));

@@ -7,6 +7,8 @@ import (
 	"log/slog"
 	"net/url"
 	"path/filepath"
+	"regexp"
+	"strings"
 	"time"
 
 	"github.com/caarlos0/env/v11"
@@ -60,6 +62,11 @@ type Config struct {
 	// once every streamer created a new token.
 	LegacyJWTSecret string `env:"JWT_SECRET_CHANNEL"`
 
+	// AdminTwitchIDs are the Twitch user ids (= channel ids) that may use the
+	// admin dashboard: list all channels, switch their live state and delete
+	// them. Empty means nobody is admin.
+	AdminTwitchIDs []string `env:"ADMIN_TWITCH_IDS" envSeparator:","`
+
 	// DevMode is for local testing only and needs a localhost PUBLIC_URL:
 	// /api/v1/auth/dev?login=name logs in without Twitch, and the dashboard
 	// can pretend the stream is live so the plugin can be tested.
@@ -101,8 +108,16 @@ func (c Config) validate() error {
 	if c.DevMode && c.PublicURL.Hostname() != "localhost" && c.PublicURL.Hostname() != "127.0.0.1" {
 		errs = append(errs, errors.New("DEV_MODE is only allowed with a localhost PUBLIC_URL"))
 	}
+	for _, id := range c.AdminTwitchIDs {
+		if !twitchID.MatchString(strings.TrimSpace(id)) {
+			errs = append(errs, errors.New("ADMIN_TWITCH_IDS must be comma separated Twitch user ids (digits)"))
+			break
+		}
+	}
 	return errors.Join(errs...)
 }
+
+var twitchID = regexp.MustCompile(`^[0-9]+$`)
 
 // TwitchEnabled reports whether Twitch credentials are configured.
 func (c Config) TwitchEnabled() bool { return c.TwitchClientID != "" }

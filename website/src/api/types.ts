@@ -20,6 +20,7 @@ export type Entry = Schemas["leaderboard.EntryResponse"];
 export type TokenInfo = Schemas["plugin.TokenInfoResponse"];
 export type TokenCreated = Schemas["plugin.TokenCreatedResponse"];
 export type BlockVoteGrant = Schemas["blockvote.GrantResponse"];
+export type AdminChannel = Schemas["admin.ChannelResponse"];
 
 export interface List<T> {
   items: T[];

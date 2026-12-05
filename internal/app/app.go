@@ -23,6 +23,7 @@ import (
 	"github.com/SoWieMarkus/gokit/server"
 	"github.com/SoWieMarkus/gokit/sqlite"
 
+	"github.com/SoWieMarkus/wheelgpt/internal/admin"
 	"github.com/SoWieMarkus/wheelgpt/internal/auth"
 	"github.com/SoWieMarkus/wheelgpt/internal/blockvote"
 	"github.com/SoWieMarkus/wheelgpt/internal/bot"
@@ -222,6 +223,7 @@ func build(cfg Config, version string, st *store.Store, m *metrics.Metrics, ext 
 	events.OnMessage = m.EventSub
 
 	blockVoteHandler := blockvote.NewHandler(blockVotes, plugin.ChannelID)
+	admins := auth.NewAdmins(cfg.AdminTwitchIDs)
 	router, err := newRouter(routerConfig{
 		version:           version,
 		publicOrigin:      cfg.PublicOrigin(),
@@ -232,8 +234,12 @@ func build(cfg Config, version string, st *store.Store, m *metrics.Metrics, ext 
 			SecureCookies:  cfg.SecureCookies(),
 			LoginRateLimit: cfg.LoginRateLimit,
 			DevLogin:       cfg.DevMode,
+			Admins:         admins,
 		}),
-		channel:     channel.NewHandler(channels, streamEvents, channel.HandlerConfig{DevMode: cfg.DevMode, ChatEvents: cfg.EventSubSync}),
+		admin: admin.NewHandler(admin.NewService(admin.NewRepository(st), channels, streamEvents)),
+		channel: channel.NewHandler(channels, streamEvents, channel.HandlerConfig{
+			DevMode: cfg.DevMode, ChatEvents: cfg.EventSubSync, IsAdmin: admins.Contains,
+		}),
 		ingame:      ingame.NewHandler(inGame, channels),
 		leaderboard: leaderboard.NewHandler(boards, channels),
 		plugin: plugin.NewHandler(pluginService, plugin.HandlerConfig{

@@ -272,6 +272,29 @@ export const en = {
     deleteAll: "Delete everything",
   },
 
+  admin: {
+    title: "Admin",
+    intro:
+      "Every channel, also the unlisted ones. Live switches work like Twitch's stream events; the next real event or a server restart overrides them.",
+    search: "Login, name or id",
+    none: "No channels found.",
+    summary: (total: number) => <>{n(total)} channels</>,
+    channel: "Channel",
+    stream: "Stream",
+    chat: "Bot",
+    blockVote: "Block Vote",
+    listed: "Listed",
+    created: "Since",
+    actions: "Actions",
+    legacy: "old login",
+    yes: "yes",
+    no: "no",
+    delete: "Delete",
+    cancel: "Cancel",
+    deleteTitle: (name: string) => `Delete ${name} and all its data?`,
+    dashboardLink: "Admin",
+  },
+
   legal: {
     imprint: () => (
       <>

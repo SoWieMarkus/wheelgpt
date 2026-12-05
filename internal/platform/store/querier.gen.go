@@ -12,6 +12,7 @@ type Querier interface {
 	// All-time leaderboard: the table the Prisma backend maintained, so points
 	// from before the switchover are kept.
 	AddAllTimePoints(ctx context.Context, arg AddAllTimePointsParams) error
+	CountAdminChannels(ctx context.Context, query string) (int64, error)
 	CountAllTimeLeaderboard(ctx context.Context, arg CountAllTimeLeaderboardParams) (int64, error)
 	CountChannels(ctx context.Context) (int64, error)
 	CountPeriodLeaderboard(ctx context.Context, arg CountPeriodLeaderboardParams) (int64, error)
@@ -48,6 +49,7 @@ type Querier interface {
 	GetRoom(ctx context.Context, channelID string) (TrackmaniaRoom, error)
 	GetSession(ctx context.Context, arg GetSessionParams) (Session, error)
 	LatestBlockVotePoll(ctx context.Context, channelID string) (BlockVotePoll, error)
+	ListAdminChannels(ctx context.Context, arg ListAdminChannelsParams) ([]ListAdminChannelsRow, error)
 	ListAllTimeLeaderboard(ctx context.Context, arg ListAllTimeLeaderboardParams) ([]ListAllTimeLeaderboardRow, error)
 	ListChannels(ctx context.Context) ([]ListChannelsRow, error)
 	ListChatSubscriptions(ctx context.Context) ([]ListChatSubscriptionsRow, error)

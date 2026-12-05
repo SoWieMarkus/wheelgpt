@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ApiError, api, query } from "./client";
 import type {
+  AdminChannel,
   BlockVoteGrant,
   BotConnection,
   Channel,
@@ -33,6 +34,8 @@ export const keys = {
   periods: (ref: string) => ["channel", ref, "periods"] as const,
   board: (ref: string, period: string, q: string, offset: number) =>
     ["channel", ref, "board", period, q, offset] as const,
+  admin: ["admin"] as const,
+  adminChannels: (q: string, offset: number) => ["admin", "channels", q, offset] as const,
 };
 
 /** Resolves to null instead of throwing for the given status codes. */
@@ -197,5 +200,50 @@ export function useBoard(ref: string, period: string | undefined, q: string, off
       ),
     enabled: period !== undefined,
     placeholderData: (previous) => previous,
+  });
+}
+
+export const ADMIN_PAGE_SIZE = 50;
+
+/** Admins only: every channel, also the unlisted ones. */
+export function useAdminChannels(q: string, offset: number) {
+  return useQuery({
+    queryKey: keys.adminChannels(q, offset),
+    queryFn: () =>
+      api<Page<AdminChannel>>(
+        `/admin/channels${query({ q, limit: ADMIN_PAGE_SIZE, offset: offset || undefined })}`,
+      ),
+    placeholderData: (previous) => previous,
+  });
+}
+
+/** Admins only: switch any channel live or offline like a Twitch stream event. */
+export function useAdminLiveSwitch() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, live }: { id: string; live: boolean }) =>
+      api<undefined>(`/admin/channels/${encodeURIComponent(id)}/live`, {
+        method: live ? "PUT" : "DELETE",
+      }),
+    onSuccess: (_, { id }) => {
+      void qc.invalidateQueries({ queryKey: keys.admin });
+      void qc.invalidateQueries({ queryKey: keys.me });
+      void qc.invalidateQueries({ queryKey: keys.channels });
+      void qc.invalidateQueries({ queryKey: keys.map(id) });
+      void qc.invalidateQueries({ queryKey: keys.room(id) });
+    },
+  });
+}
+
+/** Admins only: delete a channel and all its data. */
+export function useAdminDeleteChannel() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      api<undefined>(`/admin/channels/${encodeURIComponent(id)}`, { method: "DELETE" }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: keys.admin });
+      void qc.invalidateQueries({ queryKey: keys.channels });
+    },
   });
 }

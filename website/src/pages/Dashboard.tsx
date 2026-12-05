@@ -38,7 +38,7 @@ export function Dashboard() {
   }
   if (!me.data) return <LoggedOut />;
 
-  const { channel, bot, settings, devMode } = me.data;
+  const { channel, bot, settings, devMode, admin } = me.data;
   return (
     <div className="wrap dashboard">
       <header className="dash-head">
@@ -49,6 +49,12 @@ export function Dashboard() {
             <LiveBadge live={channel.isLive} /> ·{" "}
             <Link to={`/c/${channel.login}`}>{t.dashboard.publicBoard}</Link> ·{" "}
             <a href={`https://twitch.tv/${channel.login}`}>twitch.tv/{channel.login}</a>
+            {admin && (
+              <>
+                {" "}
+                · <Link to="/admin">{t.admin.dashboardLink}</Link>
+              </>
+            )}
           </p>
         </div>
         <LogoutButton />

@@ -40,6 +40,8 @@ type HandlerConfig struct {
 	LoginRateLimit int
 	// DevLogin enables /auth/dev, which logs in without Twitch.
 	DevLogin bool
+	// Admins may use the routes behind RequireAdmin.
+	Admins Admins
 }
 
 type Handler struct {

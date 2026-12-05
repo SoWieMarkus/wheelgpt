@@ -1,5 +1,52 @@
 basePath: /api/v1
 definitions:
+  admin.ChannelResponse:
+    properties:
+      authorizedAt:
+        type: string
+      blockVoteConnected:
+        type: boolean
+      botEnabled:
+        type: boolean
+      chatSubscription:
+        description: unknown, enabled, needs_authorization or disabled
+        enum:
+        - unknown
+        - enabled
+        - needs_authorization
+        - disabled
+        example: enabled
+        type: string
+      createdAt:
+        type: string
+      displayName:
+        example: GranaDyy
+        type: string
+      id:
+        example: "12345678"
+        type: string
+      isLive:
+        type: boolean
+      login:
+        example: granadyy
+        type: string
+      profileImage:
+        example: https://static-cdn.jtvnw.net/user.png
+        type: string
+      public:
+        type: boolean
+    required:
+    - blockVoteConnected
+    - botEnabled
+    - chatSubscription
+    - createdAt
+    - displayName
+    - id
+    - isLive
+    - login
+    - profileImage
+    - public
+    type: object
   blockvote.CurrentResponse:
     properties:
       poll:
@@ -184,6 +231,9 @@ definitions:
     type: object
   channel.MeResponse:
     properties:
+      admin:
+        description: The streamer may use the admin dashboard.
+        type: boolean
       bot:
         $ref: '#/definitions/channel.BotResponse'
       channel:
@@ -194,6 +244,7 @@ definitions:
       settings:
         $ref: '#/definitions/channel.SettingsResponse'
     required:
+    - admin
     - bot
     - channel
     - devMode
@@ -640,6 +691,126 @@ info:
   title: WheelGPT API
   version: "1.0"
 paths:
+  /admin/channels:
+    get:
+      parameters:
+      - description: filter by login, display name or id
+        in: query
+        name: q
+        type: string
+      - default: 25
+        description: page size (1-100)
+        in: query
+        name: limit
+        type: integer
+      - default: 0
+        description: items to skip
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/paging.PageDoc'
+            - properties:
+                items:
+                  items:
+                    $ref: '#/definitions/admin.ChannelResponse'
+                  type: array
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/httpx.Problem'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/httpx.Problem'
+        "404":
+          description: not an admin
+          schema:
+            $ref: '#/definitions/httpx.Problem'
+      summary: List all channels (admin)
+      tags:
+      - admin
+  /admin/channels/{id}:
+    delete:
+      parameters:
+      - description: Twitch user id
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: own channel
+          schema:
+            $ref: '#/definitions/httpx.Problem'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/httpx.Problem'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/httpx.Problem'
+      summary: Delete a channel and all its data (admin)
+      tags:
+      - admin
+  /admin/channels/{id}/live:
+    delete:
+      description: 'Works like a stream.offline event from Twitch: map, room and open
+        guesses are cleared. The next real stream event or a server restart overrides
+        it.'
+      parameters:
+      - description: Twitch user id
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/httpx.Problem'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/httpx.Problem'
+      summary: Switch a channel offline (admin)
+      tags:
+      - admin
+    put:
+      description: Works like a stream.online event from Twitch. The next real stream
+        event or a server restart overrides it.
+      parameters:
+      - description: Twitch user id
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/httpx.Problem'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/httpx.Problem'
+      summary: Switch a channel live (admin)
+      tags:
+      - admin
   /auth/bot:
     get:
       description: 'One-time step for the operator: log in as the bot account to grant

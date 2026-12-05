@@ -7,6 +7,7 @@ import "@fontsource-variable/geist-mono/index.css";
 import "./styles.css";
 import { Layout } from "./components/Layout";
 import { I18nProvider } from "./i18n";
+import { Admin } from "./pages/Admin";
 import { Channel } from "./pages/Channel";
 import { Dashboard } from "./pages/Dashboard";
 import { Landing } from "./pages/Landing";
@@ -22,6 +23,7 @@ const router = createBrowserRouter([
     children: [
       { path: "/", element: <Landing /> },
       { path: "/dashboard", element: <Dashboard /> },
+      { path: "/admin", element: <Admin /> },
       { path: "/c/:channel", element: <Channel /> },
       // Links of the old site.
       { path: "/leaderboard/:channel", element: <Channel /> },

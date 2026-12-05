@@ -270,6 +270,29 @@ export const fr: Messages = {
     deleteAll: "Tout supprimer",
   },
 
+  admin: {
+    title: "Admin",
+    intro:
+      "Toutes les chaînes, même celles qui ne sont pas listées. Le bouton live agit comme les événements de stream de Twitch ; le prochain vrai événement ou un redémarrage du serveur l'écrase.",
+    search: "Login, nom ou id",
+    none: "Aucune chaîne trouvée.",
+    summary: (total: number) => <>{n(total)} chaînes</>,
+    channel: "Chaîne",
+    stream: "Stream",
+    chat: "Bot",
+    blockVote: "Block Vote",
+    listed: "Listée",
+    created: "Depuis",
+    actions: "Actions",
+    legacy: "ancien login",
+    yes: "oui",
+    no: "non",
+    delete: "Supprimer",
+    cancel: "Annuler",
+    deleteTitle: (name: string) => `Supprimer ${name} et toutes ses données ?`,
+    dashboardLink: "Admin",
+  },
+
   legal: {
     imprint: () => (
       <>

@@ -28,6 +28,8 @@ type HandlerConfig struct {
 	// ChatEvents is false when the server doesn't subscribe to chats
 	// (EVENTSUB_SYNC off). The bot status is then reported as "off".
 	ChatEvents bool
+	// IsAdmin reports whether a channel may use the admin dashboard.
+	IsAdmin func(channelID string) bool
 }
 
 type Handler struct {
@@ -161,6 +163,7 @@ func (h *Handler) me(w http.ResponseWriter, r *http.Request) {
 		Settings: toSettings(c.Settings),
 		Bot:      h.toBot(c.Bot),
 		DevMode:  h.cfg.DevMode,
+		Admin:    h.cfg.IsAdmin != nil && h.cfg.IsAdmin(c.ID),
 	})
 }
 
@@ -366,4 +369,6 @@ type MeResponse struct {
 	Bot      BotResponse      `json:"bot"`
 	// The server runs in dev mode: the live status can be faked.
 	DevMode bool `json:"devMode"`
+	// The streamer may use the admin dashboard.
+	Admin bool `json:"admin"`
 }

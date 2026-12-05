@@ -11,6 +11,18 @@ import (
 	"github.com/SoWieMarkus/wheelgpt/internal/platform/store/dbtime"
 )
 
+const countAdminChannels = `-- name: CountAdminChannels :one
+SELECT COUNT(*) FROM "Channel"
+WHERE (CAST(?1 AS TEXT) = '' OR "login" LIKE '%' || ?1 || '%' OR "displayName" LIKE '%' || ?1 || '%' OR "id" = ?1)
+`
+
+func (q *Queries) CountAdminChannels(ctx context.Context, query string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countAdminChannels, query)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countChannels = `-- name: CountChannels :one
 SELECT COUNT(*) FROM "Channel"
 `
@@ -161,6 +173,75 @@ func (q *Queries) GetChannelByLogin(ctx context.Context, login string) (GetChann
 		&i.ChatSubscription,
 	)
 	return i, err
+}
+
+const listAdminChannels = `-- name: ListAdminChannels :many
+SELECT c."id", c."login", c."displayName", c."profileImage", c."isLive", c."usagePublic", c."createdAt",
+       CAST(COALESCE(s."botEnabled", 1) AS BOOLEAN) AS "botEnabled",
+       CAST(COALESCE(s."chatSubscription", 'unknown') AS TEXT) AS "chatSubscription",
+       s."authorizedAt" AS "authorizedAt",
+       CAST(g."channelId" IS NOT NULL AS BOOLEAN) AS "blockVoteConnected"
+FROM "Channel" c
+LEFT JOIN "ChannelState" s ON s."channelId" = c."id"
+LEFT JOIN "BlockVoteGrant" g ON g."channelId" = c."id"
+WHERE (CAST(?1 AS TEXT) = '' OR c."login" LIKE '%' || ?1 || '%' OR c."displayName" LIKE '%' || ?1 || '%' OR c."id" = ?1)
+ORDER BY c."isLive" DESC, lower(c."displayName"), c."id"
+LIMIT ?3 OFFSET ?2
+`
+
+type ListAdminChannelsParams struct {
+	Query string
+	Off   int64
+	Lim   int64
+}
+
+type ListAdminChannelsRow struct {
+	ID                 string
+	Login              string
+	DisplayName        string
+	ProfileImage       string
+	IsLive             bool
+	UsagePublic        bool
+	CreatedAt          dbtime.Time
+	BotEnabled         bool
+	ChatSubscription   string
+	AuthorizedAt       *int64
+	BlockVoteConnected bool
+}
+
+func (q *Queries) ListAdminChannels(ctx context.Context, arg ListAdminChannelsParams) ([]ListAdminChannelsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listAdminChannels, arg.Query, arg.Off, arg.Lim)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAdminChannelsRow{}
+	for rows.Next() {
+		var i ListAdminChannelsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Login,
+			&i.DisplayName,
+			&i.ProfileImage,
+			&i.IsLive,
+			&i.UsagePublic,
+			&i.CreatedAt,
+			&i.BotEnabled,
+			&i.ChatSubscription,
+			&i.AuthorizedAt,
+			&i.BlockVoteConnected,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listChannels = `-- name: ListChannels :many

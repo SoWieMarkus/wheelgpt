@@ -271,6 +271,29 @@ export const de: Messages = {
     deleteAll: "Alles löschen",
   },
 
+  admin: {
+    title: "Admin",
+    intro:
+      "Alle Kanäle, auch die nicht gelisteten. Der Live-Schalter wirkt wie die Stream-Events von Twitch; das nächste echte Event oder ein Neustart des Servers überschreibt ihn.",
+    search: "Login, Name oder ID",
+    none: "Keine Kanäle gefunden.",
+    summary: (total: number) => <>{n(total)} Kanäle</>,
+    channel: "Kanal",
+    stream: "Stream",
+    chat: "Bot",
+    blockVote: "Block Vote",
+    listed: "Gelistet",
+    created: "Seit",
+    actions: "Aktionen",
+    legacy: "alter Login",
+    yes: "ja",
+    no: "nein",
+    delete: "Löschen",
+    cancel: "Abbrechen",
+    deleteTitle: (name: string) => `${name} und alle Daten löschen?`,
+    dashboardLink: "Admin",
+  },
+
   legal: {
     imprint: () => (
       <>

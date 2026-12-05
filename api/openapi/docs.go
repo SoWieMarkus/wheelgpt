@@ -15,6 +15,188 @@ const docTemplate = `{
     "host": "{{.Host}}",
     "basePath": "{{.BasePath}}",
     "paths": {
+        "/admin/channels": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "admin"
+                ],
+                "summary": "List all channels (admin)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "filter by login, display name or id",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 25,
+                        "description": "page size (1-100)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 0,
+                        "description": "items to skip",
+                        "name": "offset",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/paging.PageDoc"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "items": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/admin.ChannelResponse"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.Problem"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.Problem"
+                        }
+                    },
+                    "404": {
+                        "description": "not an admin",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.Problem"
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/channels/{id}": {
+            "delete": {
+                "tags": [
+                    "admin"
+                ],
+                "summary": "Delete a channel and all its data (admin)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Twitch user id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "400": {
+                        "description": "own channel",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.Problem"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.Problem"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.Problem"
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/channels/{id}/live": {
+            "put": {
+                "description": "Works like a stream.online event from Twitch. The next real stream event or a server restart overrides it.",
+                "tags": [
+                    "admin"
+                ],
+                "summary": "Switch a channel live (admin)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Twitch user id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.Problem"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.Problem"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "description": "Works like a stream.offline event from Twitch: map, room and open guesses are cleared. The next real stream event or a server restart overrides it.",
+                "tags": [
+                    "admin"
+                ],
+                "summary": "Switch a channel offline (admin)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Twitch user id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.Problem"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.Problem"
+                        }
+                    }
+                }
+            }
+        },
         "/auth/bot": {
             "get": {
                 "description": "One-time step for the operator: log in as the bot account to grant user:read:chat, user:write:chat and user:bot.",
@@ -1207,6 +1389,68 @@ const docTemplate = `{
         }
     },
     "definitions": {
+        "admin.ChannelResponse": {
+            "type": "object",
+            "required": [
+                "blockVoteConnected",
+                "botEnabled",
+                "chatSubscription",
+                "createdAt",
+                "displayName",
+                "id",
+                "isLive",
+                "login",
+                "profileImage",
+                "public"
+            ],
+            "properties": {
+                "authorizedAt": {
+                    "type": "string"
+                },
+                "blockVoteConnected": {
+                    "type": "boolean"
+                },
+                "botEnabled": {
+                    "type": "boolean"
+                },
+                "chatSubscription": {
+                    "description": "unknown, enabled, needs_authorization or disabled",
+                    "type": "string",
+                    "enum": [
+                        "unknown",
+                        "enabled",
+                        "needs_authorization",
+                        "disabled"
+                    ],
+                    "example": "enabled"
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "displayName": {
+                    "type": "string",
+                    "example": "GranaDyy"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "12345678"
+                },
+                "isLive": {
+                    "type": "boolean"
+                },
+                "login": {
+                    "type": "string",
+                    "example": "granadyy"
+                },
+                "profileImage": {
+                    "type": "string",
+                    "example": "https://static-cdn.jtvnw.net/user.png"
+                },
+                "public": {
+                    "type": "boolean"
+                }
+            }
+        },
         "blockvote.CurrentResponse": {
             "type": "object",
             "required": [
@@ -1450,12 +1694,17 @@ const docTemplate = `{
         "channel.MeResponse": {
             "type": "object",
             "required": [
+                "admin",
                 "bot",
                 "channel",
                 "devMode",
                 "settings"
             ],
             "properties": {
+                "admin": {
+                    "description": "The streamer may use the admin dashboard.",
+                    "type": "boolean"
+                },
                 "bot": {
                     "$ref": "#/definitions/channel.BotResponse"
                 },

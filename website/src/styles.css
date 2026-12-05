@@ -743,6 +743,34 @@ img {
   margin: 0;
 }
 
+/* ---------------------------------------------------------------- admin */
+
+.admin .board-search {
+  max-width: 22rem;
+  margin-block: 1rem;
+}
+
+.admin-table td {
+  vertical-align: middle;
+}
+
+.admin-table .status-line {
+  display: inline-flex;
+  font-weight: 500;
+}
+
+.admin-table__channel {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  line-height: 1.3;
+}
+
+.admin-table__actions {
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+}
+
 .board-controls {
   display: flex;
   justify-content: space-between;
