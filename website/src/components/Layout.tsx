@@ -31,7 +31,7 @@ export function Layout() {
                   name={session.channel.displayName}
                   size={24}
                 />
-                {session.channel.displayName}
+                <span className="site-nav__name">{session.channel.displayName}</span>
               </NavLink>
             ) : !isPending ? (
               <a href={loginUrl()} className="button button--small button--twitch">

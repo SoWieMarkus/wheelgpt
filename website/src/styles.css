@@ -265,6 +265,14 @@ img {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
+  min-width: 0;
+}
+
+.site-nav__name {
+  max-width: 12rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .lang-switch {
@@ -1151,8 +1159,28 @@ input:not([type="checkbox"]) {
 }
 
 @media (max-width: 34rem) {
+  .site-header__inner {
+    flex-wrap: nowrap;
+    gap: 0.75rem;
+  }
+
   .site-nav {
     gap: 0.9rem;
+    min-width: 0;
+  }
+
+  /* only the avatar on phones; the name stays for screen readers */
+  .site-nav__name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .lang-switch__option {
+    padding-inline: 0.4rem;
   }
 
   .channel-head,
