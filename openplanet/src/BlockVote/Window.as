@@ -8,6 +8,8 @@ namespace BlockVote
         const float WINDOW_WIDTH = 400;
         const float SLIDER_WIDTH = 160;
         const float RESULTS_WIDTH = 340;
+        // Width of a result's vote bar, which shows the percentage.
+        const float RESULT_BAR_WIDTH = 90;
         // Marks the block that is on the cursor during a preview (yellow).
         const string PREVIEW_HIGHLIGHT = "\\$ff0";
 
@@ -251,18 +253,26 @@ namespace BlockVote
         void RenderResults()
         {
             auto poll = Poll::current;
+            if (!UI::BeginTable("BlockVoteResults", 4, UI::TableFlags::SizingFixedFit | UI::TableFlags::RowBg)) return;
             for (uint i = 0; i < poll.options.Length; i++)
             {
                 auto o = poll.options[i];
                 float fraction = poll.totalVotes > 0 ? float(o.votes) / float(poll.totalVotes) : 0.0f;
-                float rowX = UI::GetCursorPos().x;
-                UI::Text(tostring(i + 1) + (int(i) == Preview::index ? PREVIEW_HIGHLIGHT : "") + "  " + o.name);
-                UI::SameLine(rowX + RESULTS_WIDTH * 0.66f);
-                UI::Text(o.votes + "  " + poll.Percent(o.votes));
-                UI::SameLine(rowX + RESULTS_WIDTH - 28);
+                UI::TableNextRow();
+
+                UI::TableNextColumn();
+                UI::Text(tostring(i + 1));
+
+                UI::TableNextColumn();
+                UI::Text((int(i) == Preview::index ? PREVIEW_HIGHLIGHT : "") + o.name);
+
+                UI::TableNextColumn();
+                UI::ProgressBar(fraction, vec2(RESULT_BAR_WIDTH, 0), poll.Percent(o.votes));
+
+                UI::TableNextColumn();
                 if (UI::Button(Icons::Eye + "##livepreview" + i)) Preview::Slot(i);
-                UI::ProgressBar(fraction, vec2(RESULTS_WIDTH, 8), "");
             }
+            UI::EndTable();
         }
     }
 }
