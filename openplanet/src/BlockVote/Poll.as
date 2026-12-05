@@ -188,17 +188,8 @@ namespace BlockVote
             // The first fetch knows the full length of the vote; keep it for the time-left bar.
             if (samePoll && previous.durationMs > current.durationMs) current.durationMs = previous.durationMs;
 
-            // Remembered in a setting instead of comparing with previous, so a vote that ends while the game is closed is still picked up.
-            if (current.IsRunning())
-            {
-                Setting_BlockVote_RunningPollId = current.id;
-                return;
-            }
-            if (current.id == Setting_BlockVote_RunningPollId)
-            {
-                Setting_BlockVote_RunningPollId = -1;
-                OnEnded();
-            }
+            bool justEnded = samePoll && previous.IsRunning() && !current.IsRunning();
+            if (justEnded) OnEnded();
         }
 
         void OnEnded()

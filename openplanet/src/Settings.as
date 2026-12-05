@@ -35,10 +35,6 @@ int Setting_BlockVote_PreshowSeconds = 3;
 [Setting hidden]
 string Setting_BlockVote_ExcludedCategories = "";
 
-// The vote the plugin saw running and has not seen end yet, -1 for none. Kept over a game restart, so the winner still shows up afterwards.
-[Setting hidden]
-int Setting_BlockVote_RunningPollId = -1;
-
 [Setting category="Dev" name="Debug Mode" description="Enables additional debug output in the console."]
 bool Setting_DebugMode = false;
 

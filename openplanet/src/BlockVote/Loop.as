@@ -33,6 +33,10 @@ namespace BlockVote
                 Preview::Stop();
                 Candidates::Clear();
                 @Inventory::lastRandom = null;
+                // A vote that ended while the streamer was away is dropped, so its winner does not land in another map.
+                @Poll::current = null;
+                @Winner::pending = null;
+                @Winner::last = null;
                 Inventory::Load();
             }
             else if (Inventory::blocks.Length == 0)
