@@ -40,6 +40,9 @@ type Config struct {
 	// ChatMinInterval is the minimum time between two chat messages the bot
 	// sends to the same channel, so Twitch does not drop them as too fast.
 	ChatMinInterval time.Duration `env:"CHAT_MIN_INTERVAL" envDefault:"1100ms"`
+	// ChatMaxQueued is how many command replies may wait per channel. More
+	// are dropped; announcements (PBs) are never dropped and go first.
+	ChatMaxQueued int `env:"CHAT_MAX_QUEUED" envDefault:"2"`
 	// TrustProxyHeaders uses X-Real-IP as client IP. Only enable it behind a
 	// reverse proxy that sets the header (the website's nginx does).
 	TrustProxyHeaders bool `env:"TRUST_PROXY_HEADERS" envDefault:"false"`

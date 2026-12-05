@@ -184,7 +184,7 @@ func build(cfg Config, version string, st *store.Store, m *metrics.Metrics, ext 
 
 	sender := ext.sender
 	if sender == nil {
-		sender = bot.NewPacedSender(newChatSender(ext.twitch, getBotID, m), cfg.ChatMinInterval, twitch.IsRateLimited)
+		sender = bot.NewPacedSender(newChatSender(ext.twitch, getBotID, m), cfg.ChatMinInterval, cfg.ChatMaxQueued, twitch.IsRateLimited)
 	}
 	b := bot.New(bot.Deps{
 		Channels: channels, Guesses: guesses, Ingame: inGame, Leaderboard: boards,

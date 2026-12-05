@@ -4,6 +4,7 @@ package bot
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"strings"
 	"sync"
@@ -159,7 +160,12 @@ func (b *Bot) Handle(ctx context.Context, c channel.Channel, msg Message) error 
 	// PacedSender), so it gets its own deadline.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
-	return b.Sender.Send(ctx, c.ID, Truncate(reply))
+	err = b.Sender.Send(ctx, c.ID, Truncate(reply))
+	if errors.Is(err, ErrChatBusy) {
+		slog.DebugContext(ctx, "reply dropped, chat busy", "channel", c.ID, "command", cmd.Name)
+		return nil
+	}
+	return err
 }
 
 func (b *Bot) takeCooldown(channelID string, cmd *Command) bool {
@@ -189,7 +195,11 @@ func (b *Bot) Announce(channelID, text string, delay time.Duration) {
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		if err := b.Sender.Send(ctx, channelID, Truncate(text)); err != nil {
+		send := b.Sender.Send
+		if ps, ok := b.Sender.(PrioritySender); ok {
+			send = ps.SendPriority
+		}
+		if err := send(ctx, channelID, Truncate(text)); err != nil {
 			slog.ErrorContext(ctx, "announce failed", "channel", channelID, "error", err)
 		}
 	})
