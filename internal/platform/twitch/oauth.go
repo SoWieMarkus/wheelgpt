@@ -31,14 +31,17 @@ func (c *Client) AuthorizeURL(redirectURI string, scopes []string, state string,
 	return c.AuthURL + "/authorize?" + q.Encode()
 }
 
-// UserToken is the result of a code exchange.
+// UserToken is the result of a code exchange or a refresh.
 type UserToken struct {
-	AccessToken string   `json:"access_token"`
-	Scopes      []string `json:"scope"`
+	AccessToken  string   `json:"access_token"`
+	RefreshToken string   `json:"refresh_token"`
+	ExpiresIn    int64    `json:"expires_in"`
+	Scopes       []string `json:"scope"`
 }
 
-// ExchangeCode trades an authorization code for a user token. The token is
-// only used once to identify the user and then dropped.
+// ExchangeCode trades an authorization code for a user token. Login tokens
+// are only used once to identify the user and then dropped; the block vote
+// grant keeps the refresh token to create polls.
 func (c *Client) ExchangeCode(ctx context.Context, code, redirectURI string) (UserToken, error) {
 	form := url.Values{
 		"client_id":     {c.ClientID},
@@ -49,6 +52,19 @@ func (c *Client) ExchangeCode(ctx context.Context, code, redirectURI string) (Us
 	}
 	var t UserToken
 	err := c.postForm(ctx, "user_token", c.AuthURL+"/token", form, &t)
+	return t, err
+}
+
+// RefreshToken gets a new access token for a stored refresh token.
+func (c *Client) RefreshToken(ctx context.Context, refreshToken string) (UserToken, error) {
+	form := url.Values{
+		"client_id":     {c.ClientID},
+		"client_secret": {c.ClientSecret},
+		"grant_type":    {"refresh_token"},
+		"refresh_token": {refreshToken},
+	}
+	var t UserToken
+	err := c.postForm(ctx, "refresh_token", c.AuthURL+"/token", form, &t)
 	return t, err
 }
 

@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -22,10 +23,11 @@ const (
 	secureCookieName = "__Host-wheelgpt_session"
 	devCookieName    = "wheelgpt_session"
 
-	stateCookie     = "wheelgpt_oauth"
-	stateCookiePath = "/api/v1/auth"
-	purposeLogin    = "login"
-	purposeBot      = "bot"
+	stateCookie      = "wheelgpt_oauth"
+	stateCookiePath  = "/api/v1/auth"
+	purposeLogin     = "login"
+	purposeBot       = "bot"
+	purposeBlockVote = "blockvote"
 )
 
 type HandlerConfig struct {
@@ -64,6 +66,7 @@ func (h *Handler) Mount(r chi.Router) {
 				))
 			}
 			r.Get("/twitch", h.startLogin)
+			r.Get("/twitch/block-vote", h.startBlockVote)
 			r.Get("/twitch/callback", h.finishLogin)
 			r.Get("/bot", h.startBot)
 			r.Get("/bot/callback", h.finishBot)
@@ -87,6 +90,18 @@ func (h *Handler) startLogin(w http.ResponseWriter, r *http.Request) {
 	h.redirectToTwitch(w, r, purposeLogin, localPath(r.URL.Query().Get("returnTo"), "/dashboard"))
 }
 
+// startBlockVote redirects to Twitch to grant the poll permission.
+//
+//	@Summary		Connect Block Vote
+//	@Description	Browser redirect to Twitch. Logs in like /auth/twitch and additionally requests channel:manage:polls, so WheelGPT can create the polls of block votes. The token is stored encrypted until you disconnect Block Vote.
+//	@Tags			auth
+//	@Success		302
+//	@Failure		503	{object}	httpx.Problem
+//	@Router			/auth/twitch/block-vote [get]
+func (h *Handler) startBlockVote(w http.ResponseWriter, r *http.Request) {
+	h.redirectToTwitch(w, r, purposeBlockVote, "/dashboard?blockVote=connected")
+}
+
 // finishLogin is the Twitch callback; it sets the session cookie.
 //
 //	@Summary	Twitch login callback
@@ -98,11 +113,15 @@ func (h *Handler) startLogin(w http.ResponseWriter, r *http.Request) {
 //	@Failure	502	{object}	httpx.Problem
 //	@Router		/auth/twitch/callback [get]
 func (h *Handler) finishLogin(w http.ResponseWriter, r *http.Request) {
-	returnTo, ok := h.checkState(w, r, purposeLogin)
+	returnTo, purpose, ok := h.checkState(w, r, purposeLogin, purposeBlockVote)
 	if !ok {
 		return
 	}
-	issued, err := h.service.Login(r.Context(), r.URL.Query().Get("code"), h.cfg.PublicOrigin+"/api/v1/auth/twitch/callback")
+	flow := FlowLogin
+	if purpose == purposeBlockVote {
+		flow = FlowBlockVote
+	}
+	issued, err := h.service.Login(r.Context(), r.URL.Query().Get("code"), h.cfg.PublicOrigin+"/api/v1/auth/twitch/callback", flow)
 	if err != nil {
 		httpx.Error(w, r, err)
 		return
@@ -131,7 +150,7 @@ func (h *Handler) startBot(w http.ResponseWriter, r *http.Request) {
 //	@Failure	403	{object}	httpx.Problem
 //	@Router		/auth/bot/callback [get]
 func (h *Handler) finishBot(w http.ResponseWriter, r *http.Request) {
-	if _, ok := h.checkState(w, r, purposeBot); !ok {
+	if _, _, ok := h.checkState(w, r, purposeBot); !ok {
 		return
 	}
 	if err := h.service.AuthorizeBot(r.Context(), r.URL.Query().Get("code"), h.cfg.PublicOrigin+"/api/v1/auth/bot/callback"); err != nil {
@@ -178,15 +197,20 @@ func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
 	httpx.NoContent(w)
 }
 
-// ------------------------------------------------------------ OAuth state
-
 func (h *Handler) redirectToTwitch(w http.ResponseWriter, r *http.Request, purpose, returnTo string) {
 	state := RandomToken(24)
 	callback := h.cfg.PublicOrigin + "/api/v1/auth/twitch/callback"
 	if purpose == purposeBot {
 		callback = h.cfg.PublicOrigin + "/api/v1/auth/bot/callback"
 	}
-	target, err := h.service.AuthorizeURL(callback, state, purpose == purposeBot)
+	flow := FlowLogin
+	switch purpose {
+	case purposeBot:
+		flow = FlowBot
+	case purposeBlockVote:
+		flow = FlowBlockVote
+	}
+	target, err := h.service.AuthorizeURL(callback, state, flow)
 	if err != nil {
 		httpx.Error(w, r, err)
 		return
@@ -204,30 +228,31 @@ func (h *Handler) redirectToTwitch(w http.ResponseWriter, r *http.Request, purpo
 	http.Redirect(w, r, target, http.StatusFound)
 }
 
-// checkState reads and clears the state cookie. A denied login sends the
-// browser back to the start page.
-func (h *Handler) checkState(w http.ResponseWriter, r *http.Request, purpose string) (string, bool) {
+// checkState reads and clears the state cookie. It returns the return path
+// and which of the allowed purposes started the flow. A denied login sends
+// the browser back to the start page.
+func (h *Handler) checkState(w http.ResponseWriter, r *http.Request, allowed ...string) (string, string, bool) {
 	http.SetCookie(w, &http.Cookie{ //nolint:gosec // see redirectToTwitch
 		Name: stateCookie, Path: stateCookiePath, MaxAge: -1, HttpOnly: true,
 		Secure: h.cfg.SecureCookies, SameSite: http.SameSiteLaxMode,
 	})
 	if r.URL.Query().Get("error") != "" {
 		http.Redirect(w, r, "/?login=cancelled", http.StatusSeeOther)
-		return "", false
+		return "", "", false
 	}
 	c, err := r.Cookie(stateCookie)
 	if err != nil {
 		httpx.Error(w, r, ErrLoginState)
-		return "", false
+		return "", "", false
 	}
 	raw, err := base64.RawURLEncoding.DecodeString(c.Value)
 	parts := strings.SplitN(string(raw), "\n", 3)
-	if err != nil || len(parts) != 3 || parts[1] != purpose ||
+	if err != nil || len(parts) != 3 || !slices.Contains(allowed, parts[1]) ||
 		subtle.ConstantTimeCompare([]byte(parts[0]), []byte(r.URL.Query().Get("state"))) != 1 {
 		httpx.Error(w, r, ErrLoginState)
-		return "", false
+		return "", "", false
 	}
-	return parts[2], true
+	return parts[2], parts[1], true
 }
 
 // localPath accepts only same-site paths as redirect targets.
@@ -245,8 +270,6 @@ func clientIPKey(r *http.Request) (string, error) {
 	}
 	return httprate.CanonicalizeIP(ip), nil
 }
-
-// ------------------------------------------------------------ cookies
 
 func (h *Handler) cookieName() string {
 	if h.cfg.SecureCookies {

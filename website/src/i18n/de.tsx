@@ -63,8 +63,9 @@ export const de: Messages = {
       <>
         Ich bin ein Twitch-Bot, speziell für Trackmania-Streamer gemacht. Mit mir können deine
         Zuschauer jederzeit nachsehen, welche Map du gerade fährst. Außerdem können sie deine
-        nächste persönliche Bestzeit tippen. Damit alles reibungslos läuft, solltest du das {plugin}{" "}
-        installieren. Neugierig? Dann hol dir WheelGPT jetzt in deinen Kanal!
+        nächste persönliche Bestzeit tippen und im Map-Editor über deinen nächsten Block abstimmen.
+        Damit alles reibungslos läuft, solltest du das {plugin} installieren. Neugierig? Dann hol
+        dir WheelGPT jetzt in deinen Kanal!
       </>
     ),
     pluginName: "OpenPlanet-Plugin",
@@ -224,6 +225,29 @@ export const de: Messages = {
     createNewToken: "Neuen Token erstellen",
     createToken: "Token erstellen",
 
+    blockVoteTitle: "Block Vote",
+    blockVoteIntro:
+      "Lass den Chat den nächsten Block im Editor wählen. Das Plugin würfelt ein paar Blöcke, zeigt sie im Stream und startet eine Twitch-Umfrage. Der Gewinner landet auf deinem Cursor.",
+    blockVoteStatus: {
+      ready:
+        "Bereit: schalte Block Vote im Plugin ein (Settings → WheelGPT Plugin → Block Vote) und starte eine Abstimmung im Editor",
+      missing_scope: "Braucht die Berechtigung für Umfragen",
+      not_affiliate: "Twitch-Umfragen gibt es nur für Affiliates und Partner",
+      unavailable: "Auf diesem Server nicht verfügbar",
+    } as Record<string, string>,
+    blockVoteConnectedTitle: "Block Vote ist verbunden",
+    blockVoteConnected: "Öffne den Editor und dort in Openplanet das Fenster WheelGPT Block Vote.",
+    blockVoteNeedsPermissionTitle: "Noch eine Berechtigung",
+    blockVoteNeedsPermission:
+      'WheelGPT braucht die Berechtigung, Umfragen in deinem Kanal zu erstellen. Verbinde Block Vote einmalig: Twitch fragt nach "Umfragen verwalten". Das Token wird verschlüsselt gespeichert, nur für Block Votes genutzt und du kannst es jederzeit trennen.',
+    blockVoteNotAffiliate:
+      "Twitch bietet Umfragen nur Affiliates und Partnern an. Sobald du einer bist, verbinde erneut, damit WheelGPT es mitbekommt.",
+    blockVoteUnavailable:
+      "Der Betreiber dieses WheelGPT-Servers hat Block Votes nicht aktiviert. Der Zufallsblock im Plugin funktioniert trotzdem.",
+    blockVoteConnect: "Block Vote verbinden",
+    blockVoteReconnect: "Erneut verbinden",
+    blockVoteDisconnect: "Block Vote trennen",
+
     settingsTitle: "Tippspiel",
     settingsIntro: "So funktioniert das Tippspiel in deinem Kanal.",
     delay: "Verzögerung der Ansage",
@@ -273,7 +297,16 @@ export const de: Messages = {
           Einstellungen. Wir bitten Twitch um eine einzige Berechtigung, <code>channel:bot</code>,
           damit das WheelGPT-Bot-Konto in deinem Kanal Chat lesen und schreiben darf. Den
           Access-Token, den Twitch uns beim Login gibt, benutzen wir einmal, um herauszufinden, wer
-          du bist, und verwerfen ihn danach; er wird nie gespeichert.
+          du bist, und verwerfen ihn danach.
+        </p>
+        <p>
+          Nur wenn du Block Vote im Dashboard verbindest, bitten wir zusätzlich um{" "}
+          <code>channel:manage:polls</code>, damit WheelGPT Umfragen in deinem Kanal erstellen kann.
+          Dafür speichern wir das Refresh-Token, das Twitch uns gibt, verschlüsselt (AES-GCM) und
+          nutzen es nur, um Block-Vote-Umfragen zu starten und zu beenden. Trennst du Block Vote,
+          widerrufen wir es bei Twitch und löschen es; löschst du dein Konto, wird es ebenfalls
+          gelöscht. Von jeder Abstimmung behalten wir die Blocknamen, die Stimmen pro Block und den
+          Gewinner. Wer wofür gestimmt hat, bekommen wir nie zu sehen.
         </p>
         <p>
           Beim Anmelden wird ein Cookie gesetzt, <code>wgpt_session</code>, das dich bis zu 30 Tage

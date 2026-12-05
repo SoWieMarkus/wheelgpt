@@ -16,11 +16,14 @@ type Querier interface {
 	CountChannels(ctx context.Context) (int64, error)
 	CountPeriodLeaderboard(ctx context.Context, arg CountPeriodLeaderboardParams) (int64, error)
 	CountPublicChannels(ctx context.Context, arg CountPublicChannelsParams) (int64, error)
+	CreateBlockVoteRound(ctx context.Context, arg CreateBlockVoteRoundParams) (int64, error)
 	CreateResult(ctx context.Context, arg CreateResultParams) error
 	CreateRound(ctx context.Context, arg CreateRoundParams) (GuessRound, error)
 	CreateSession(ctx context.Context, arg CreateSessionParams) error
+	DeleteBlockVoteGrant(ctx context.Context, channelID string) error
 	DeleteChannel(ctx context.Context, id string) error
 	DeleteChannelAllTime(ctx context.Context, channelID string) error
+	DeleteChannelBlockVoteRounds(ctx context.Context, channelID string) error
 	DeleteChannelResults(ctx context.Context, channelID string) error
 	DeleteChannelRounds(ctx context.Context, channelID string) error
 	DeleteChannelSessions(ctx context.Context, channelID string) error
@@ -31,9 +34,11 @@ type Querier interface {
 	DeletePluginToken(ctx context.Context, channelID string) error
 	DeleteRoom(ctx context.Context, channelID string) error
 	DeleteSession(ctx context.Context, id string) error
+	EndBlockVoteRound(ctx context.Context, arg EndBlockVoteRoundParams) (int64, error)
 	// Looks a guesser up by user id or, if that is empty, by display name.
 	FindAllTimeEntry(ctx context.Context, arg FindAllTimeEntryParams) (FindAllTimeEntryRow, error)
 	FindPeriodEntry(ctx context.Context, arg FindPeriodEntryParams) (FindPeriodEntryRow, error)
+	GetBlockVoteGrant(ctx context.Context, channelID string) (BlockVoteGrant, error)
 	GetChannel(ctx context.Context, id string) (GetChannelRow, error)
 	GetChannelByLogin(ctx context.Context, login string) (GetChannelByLoginRow, error)
 	GetGuess(ctx context.Context, arg GetGuessParams) (Guess, error)
@@ -42,6 +47,7 @@ type Querier interface {
 	GetPluginTokenByHash(ctx context.Context, tokenHash string) (PluginToken, error)
 	GetRoom(ctx context.Context, channelID string) (TrackmaniaRoom, error)
 	GetSession(ctx context.Context, arg GetSessionParams) (Session, error)
+	LatestBlockVoteRound(ctx context.Context, channelID string) (BlockVoteRound, error)
 	ListAllTimeLeaderboard(ctx context.Context, arg ListAllTimeLeaderboardParams) ([]ListAllTimeLeaderboardRow, error)
 	ListChannels(ctx context.Context) ([]ListChannelsRow, error)
 	ListChatSubscriptions(ctx context.Context) ([]ListChatSubscriptionsRow, error)
@@ -52,7 +58,10 @@ type Querier interface {
 	// column semantics with a single max() aggregate).
 	ListPeriodLeaderboard(ctx context.Context, arg ListPeriodLeaderboardParams) ([]ListPeriodLeaderboardRow, error)
 	ListPublicChannels(ctx context.Context, arg ListPublicChannelsParams) ([]ListPublicChannelsRow, error)
+	ListRunningBlockVoteRounds(ctx context.Context) ([]BlockVoteRound, error)
 	SetAllChannelsOffline(ctx context.Context) error
+	SetBlockVoteRefreshToken(ctx context.Context, arg SetBlockVoteRefreshTokenParams) error
+	SetBlockVoteVotes(ctx context.Context, arg SetBlockVoteVotesParams) error
 	SetBotEnabled(ctx context.Context, arg SetBotEnabledParams) error
 	SetChannelLegacyToken(ctx context.Context, arg SetChannelLegacyTokenParams) error
 	SetChannelLive(ctx context.Context, arg SetChannelLiveParams) error
@@ -61,6 +70,7 @@ type Querier interface {
 	TouchPluginToken(ctx context.Context, arg TouchPluginTokenParams) error
 	UpdateChannelProfile(ctx context.Context, arg UpdateChannelProfileParams) error
 	UpdateChannelSettings(ctx context.Context, arg UpdateChannelSettingsParams) error
+	UpsertBlockVoteGrant(ctx context.Context, arg UpsertBlockVoteGrantParams) error
 	UpsertChannel(ctx context.Context, arg UpsertChannelParams) error
 	UpsertChannelAuthorization(ctx context.Context, arg UpsertChannelAuthorizationParams) error
 	// A changed guess counts as a new guess for the minimum-age rule.

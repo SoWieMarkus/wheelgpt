@@ -122,8 +122,6 @@ func (h *Handler) channel(w http.ResponseWriter, r *http.Request) (channel.Chann
 	return c, true
 }
 
-// --------------------------------------------------------------- dto
-
 type EntryResponse struct {
 	Position       int64  `json:"position"       example:"1"`
 	UserID         string `json:"userId"         example:"98765"`

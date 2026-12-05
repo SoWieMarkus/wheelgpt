@@ -10,6 +10,35 @@ bool Setting_EnableMaps = true;
 [Setting category="Info" name="Send Room to WheelGPT" description="Enables sending your current room to WheelGPT. Your Twitch Viewers can use !room to get your current room." ]
 bool Setting_EnableRooms = true;
 
+[Setting category="Block Vote" name="Enable Block Vote" description="Off by default. Shows the Block Vote window in the map editor: pick a random block, or let your Twitch viewers vote on the next block in a Twitch poll."]
+bool Setting_BlockVote_Enabled = false;
+
+[Setting category="Block Vote" name="Show window" description="Show the Block Vote window while you are in the editor. Also toggled in the Openplanet menu: Plugins > WheelGPT Block Vote."]
+bool Setting_BlockVote_ShowWindow = true;
+
+// Changed in the window (gear button), so not listed in the settings.
+// The names stay as they are, so saved values are kept.
+[Setting hidden]
+int Setting_BlockVote_Options = 4;
+
+[Setting hidden]
+int Setting_BlockVote_Duration = 60;
+
+[Setting hidden]
+bool Setting_BlockVote_AutoPreshow = true;
+
+[Setting hidden]
+int Setting_BlockVote_PreshowSeconds = 3;
+
+[Setting category="Block Vote" name="Auto-select winner" description="Off: you apply the winner yourself. When idle: the winner is selected as soon as you are not placing, dragging or testing. Always: right away."]
+BlockVoteAutoSelect Setting_BlockVote_AutoSelect = BlockVoteAutoSelect::WhenIdle;
+
+[Setting category="Block Vote" name="Apply winner key" description="Selects the block chat picked. Press it again later to reselect the last winner, e.g. after picking another block by accident."]
+VirtualKey Setting_BlockVote_ApplyKey = VirtualKey::F6;
+
+[Setting hidden]
+string Setting_BlockVote_ExcludedCategories = "";
+
 [Setting category="Dev" name="Debug Mode" description="Enables additional debug output in the console."]
 bool Setting_DebugMode = false;
 

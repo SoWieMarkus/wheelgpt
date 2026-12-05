@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"hash/fnv"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -36,6 +37,14 @@ type Registrar interface {
 	Register(ctx context.Context, id, login, displayName, profileImage string, scopes []string) (isNew bool, err error)
 }
 
+// PollGrants stores the token of a streamer who connected block votes.
+type PollGrants interface {
+	SaveGrant(ctx context.Context, channelID string, token twitch.UserToken, broadcasterType string) error
+}
+
+// PollScope lets WheelGPT create polls in the channel (block votes).
+const PollScope = "channel:manage:polls"
+
 // Recorder counts logins (metrics).
 type Recorder interface {
 	Login(outcome string)
@@ -47,6 +56,9 @@ type Config struct {
 	// OnBotAuthorized is called with the bot's user id after the operator
 	// authorized the bot account.
 	OnBotAuthorized func(userID string)
+	// PollGrants keeps the token of the Block Vote connection. Nil disables
+	// it.
+	PollGrants PollGrants
 }
 
 // Identity is the logged in streamer.
@@ -75,20 +87,39 @@ func NewService(repo Repository, oauth OAuth, registrar Registrar, rec Recorder,
 	return &Service{repo: repo, oauth: oauth, registrar: registrar, rec: rec, cfg: cfg, now: time.Now}
 }
 
+// Flow is what a Twitch authorization is for.
+type Flow int
+
+const (
+	FlowLogin Flow = iota
+	FlowBot
+	// FlowBlockVote is a login that also grants channel:manage:polls. Its
+	// token is kept to create the polls of block votes.
+	FlowBlockVote
+)
+
 // AuthorizeURL returns the Twitch URL a browser is sent to.
-func (s *Service) AuthorizeURL(redirectURI, state string, bot bool) (string, error) {
+func (s *Service) AuthorizeURL(redirectURI, state string, flow Flow) (string, error) {
 	if s.oauth == nil {
 		return "", ErrTwitchNotConfigured
 	}
-	if bot {
+	switch flow {
+	case FlowBot:
 		return s.oauth.AuthorizeURL(redirectURI, BotScopes, state, true), nil
+	case FlowBlockVote:
+		if s.cfg.PollGrants == nil {
+			return "", ErrTwitchNotConfigured
+		}
+		return s.oauth.AuthorizeURL(redirectURI, append(slices.Clone(StreamerScopes), PollScope), state, false), nil
+	default:
+		return s.oauth.AuthorizeURL(redirectURI, StreamerScopes, state, false), nil
 	}
-	return s.oauth.AuthorizeURL(redirectURI, StreamerScopes, state, false), nil
 }
 
 // Login finishes the Twitch login of a streamer. The user token only
-// identifies the streamer and is dropped afterwards.
-func (s *Service) Login(ctx context.Context, code, redirectURI string) (Issued, error) {
+// identifies the streamer and is dropped afterwards, except in the Block
+// Vote flow, which keeps it to create polls.
+func (s *Service) Login(ctx context.Context, code, redirectURI string, flow Flow) (Issued, error) {
 	if s.oauth == nil {
 		return Issued{}, ErrTwitchNotConfigured
 	}
@@ -112,6 +143,11 @@ func (s *Service) Login(ctx context.Context, code, redirectURI string) (Issued, 
 	}
 	s.rec.Login(outcome)
 	slog.InfoContext(ctx, "streamer logged in", "channel", user.ID, "login", user.Login, "new", isNew, "scopes", token.Scopes)
+	if flow == FlowBlockVote && s.cfg.PollGrants != nil {
+		if err := s.cfg.PollGrants.SaveGrant(ctx, user.ID, token, user.BroadcasterType); err != nil {
+			return Issued{}, err
+		}
+	}
 	return s.issue(ctx, user.ID)
 }
 

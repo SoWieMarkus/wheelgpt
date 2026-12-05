@@ -1,10 +1,12 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
-import { ApiError, loginUrl } from "../api/client";
+import { ApiError, blockVoteConnectUrl, loginUrl } from "../api/client";
 import {
+  useBlockVote,
   useBotConnection,
   useCreatePluginToken,
   useDeleteChannel,
+  useDisconnectBlockVote,
   useLiveSwitch,
   useLogout,
   useMe,
@@ -56,6 +58,7 @@ export function Dashboard() {
         {devMode && <DevMode channel={channel} />}
         <BotSection bot={bot} />
         <TokenSection />
+        <BlockVoteSection />
         <SettingsSection settings={settings} />
         <DangerZone login={channel.login} />
       </div>
@@ -115,8 +118,6 @@ function Section({
   );
 }
 
-// ---------------------------------------------------------------- dev mode
-
 function DevMode({ channel }: { channel: Channel }) {
   const live = useLiveSwitch();
   const { t } = useI18n();
@@ -141,8 +142,6 @@ function DevMode({ channel }: { channel: Channel }) {
     </Section>
   );
 }
-
-// ---------------------------------------------------------------- bot
 
 function relogin(text: string) {
   return <a href={loginUrl("/dashboard")}>{text}</a>;
@@ -187,8 +186,6 @@ function BotSection({ bot }: { bot: BotConnection }) {
     </Section>
   );
 }
-
-// ---------------------------------------------------------------- token
 
 function TokenSection() {
   const info = usePluginToken();
@@ -237,7 +234,74 @@ function TokenSection() {
   );
 }
 
-// ---------------------------------------------------------------- settings
+const blockVoteDot: Record<string, string> = {
+  ready: "enabled",
+  missing_scope: "needs_authorization",
+  not_affiliate: "off",
+  unavailable: "disabled",
+};
+
+function BlockVoteSection() {
+  const grant = useBlockVote();
+  const disconnect = useDisconnectBlockVote();
+  const { t } = useI18n();
+  const justConnected =
+    new URLSearchParams(window.location.search).get("blockVote") === "connected";
+  const status = grant.data?.status ?? "";
+
+  return (
+    <Section title={t.dashboard.blockVoteTitle} intro={t.dashboard.blockVoteIntro}>
+      {grant.isPending ? (
+        <Loading />
+      ) : grant.error ? (
+        <ErrorNotice error={grant.error} retry={() => void grant.refetch()} />
+      ) : (
+        <>
+          <p className="status-line">
+            <span className={`dot dot--${blockVoteDot[status] ?? "disabled"}`} aria-hidden="true" />
+            {t.dashboard.blockVoteStatus[status] ?? status}
+          </p>
+          {status === "ready" && justConnected && (
+            <Notice tone="ok" title={t.dashboard.blockVoteConnectedTitle}>
+              {t.dashboard.blockVoteConnected}
+            </Notice>
+          )}
+          {status === "missing_scope" && (
+            <Notice tone="warn" title={t.dashboard.blockVoteNeedsPermissionTitle}>
+              {t.dashboard.blockVoteNeedsPermission}
+            </Notice>
+          )}
+          {status === "not_affiliate" && (
+            <p className="muted small">{t.dashboard.blockVoteNotAffiliate}</p>
+          )}
+          {status === "unavailable" && (
+            <p className="muted small">{t.dashboard.blockVoteUnavailable}</p>
+          )}
+          {disconnect.error && <ErrorNotice error={disconnect.error} />}
+          <div className="row">
+            {(status === "missing_scope" || status === "not_affiliate") && (
+              <a href={blockVoteConnectUrl} className="button button--twitch">
+                {status === "missing_scope"
+                  ? t.dashboard.blockVoteConnect
+                  : t.dashboard.blockVoteReconnect}
+              </a>
+            )}
+            {grant.data?.connected && status !== "unavailable" && (
+              <button
+                type="button"
+                className="button button--secondary"
+                disabled={disconnect.isPending}
+                onClick={() => disconnect.mutate()}
+              >
+                {t.dashboard.blockVoteDisconnect}
+              </button>
+            )}
+          </div>
+        </>
+      )}
+    </Section>
+  );
+}
 
 function SettingsSection({ settings }: { settings: Settings }) {
   const [draft, setDraft] = useState(settings);

@@ -11,6 +11,7 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 
 	"github.com/SoWieMarkus/wheelgpt/internal/auth"
+	"github.com/SoWieMarkus/wheelgpt/internal/blockvote"
 	"github.com/SoWieMarkus/wheelgpt/internal/channel"
 	"github.com/SoWieMarkus/wheelgpt/internal/guess"
 	"github.com/SoWieMarkus/wheelgpt/internal/ingame"
@@ -30,10 +31,17 @@ type Recorder interface {
 	PersonalBest(outcome string)
 }
 
+// BlockVotes reports whether a channel can run block votes.
+type BlockVotes interface {
+	Status(ctx context.Context, channelID string) (blockvote.Status, error)
+}
+
 type Config struct {
 	// LegacySecret verifies plugin tokens of the old backend (HS256 JWTs).
 	// Empty rejects them.
 	LegacySecret string
+	// BlockVotes may be nil.
+	BlockVotes BlockVotes
 }
 
 type Service struct {
@@ -150,11 +158,23 @@ func (s *Service) CreateToken(ctx context.Context, channelID string) (string, ti
 type Status struct {
 	Channel   channel.Channel
 	Accepting bool
+	BlockVote string
 }
 
 func (s *Service) Status(ctx context.Context, channelID string) (Status, error) {
 	c, err := s.channels.Get(ctx, channelID)
-	return Status{Channel: c, Accepting: c.Accepting()}, err
+	if err != nil {
+		return Status{}, err
+	}
+	st := Status{Channel: c, Accepting: c.Accepting(), BlockVote: string(blockvote.StatusUnavailable)}
+	if s.cfg.BlockVotes != nil {
+		bv, err := s.cfg.BlockVotes.Status(ctx, channelID)
+		if err != nil {
+			return Status{}, err
+		}
+		st.BlockVote = string(bv)
+	}
+	return st, nil
 }
 
 // live loads the channel and rejects plugin data while it is not live.

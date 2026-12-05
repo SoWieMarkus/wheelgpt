@@ -23,6 +23,9 @@ type HandlerConfig struct {
 	// RateLimit is the number of plugin requests per channel and minute.
 	// Zero disables the limit (tests).
 	RateLimit int
+	// Routes registers more routes in the authenticated /plugin group
+	// (block votes). May be nil.
+	Routes func(r chi.Router)
 }
 
 type Handler struct {
@@ -40,6 +43,9 @@ func currentCaller(r *http.Request) Caller {
 	c, _ := r.Context().Value(callerKey{}).(Caller)
 	return c
 }
+
+// ChannelID returns the channel of an authenticated plugin request.
+func ChannelID(r *http.Request) string { return currentCaller(r).ChannelID }
 
 // requirePlugin authenticates the plugin token. The old plugin sends the
 // token without "Bearer ", that is accepted too.
@@ -85,6 +91,9 @@ func (h *Handler) Mount(r chi.Router) {
 		r.Put("/room", h.putRoom)
 		r.Delete("/room", h.deleteRoom)
 		r.Post("/personal-bests", h.personalBest)
+		if h.cfg.Routes != nil {
+			h.cfg.Routes(r)
+		}
 	})
 }
 
@@ -93,8 +102,6 @@ func (h *Handler) MountProtected(r chi.Router) {
 	r.Get("/me/plugin-token", h.tokenInfo)
 	r.Post("/me/plugin-token", h.createToken)
 }
-
-// --------------------------------------------------------------- plugin
 
 // status checks the token and tells the plugin whether data is processed.
 //
@@ -114,7 +121,7 @@ func (h *Handler) status(w http.ResponseWriter, r *http.Request) {
 	}
 	httpx.JSON(w, http.StatusOK, StatusResponse{
 		ChannelID: st.Channel.ID, Login: st.Channel.Login, Accepting: st.Accepting,
-		BotEnabled: st.Channel.Bot.Enabled, LegacyToken: caller.Legacy,
+		BotEnabled: st.Channel.Bot.Enabled, LegacyToken: caller.Legacy, BlockVote: st.BlockVote,
 	})
 }
 
@@ -234,8 +241,6 @@ func (h *Handler) done(w http.ResponseWriter, r *http.Request, err error) {
 	httpx.NoContent(w)
 }
 
-// --------------------------------------------------------------- token
-
 // tokenInfo returns plugin token metadata. The token is only shown once.
 //
 //	@Summary	Plugin token metadata
@@ -274,8 +279,6 @@ func (h *Handler) createToken(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Location", "/api/v1/me/plugin-token")
 	httpx.JSON(w, http.StatusCreated, TokenCreatedResponse{Token: token, CreatedAt: at})
 }
-
-// --------------------------------------------------------------- legacy
 
 // legacySunset is announced in the Sunset header of the old plugin paths.
 const legacySunset = "Wed, 30 Jun 2027 00:00:00 GMT"
@@ -349,8 +352,6 @@ func legacy[T any](fn func(r *http.Request, channelID string, body T) error, suc
 	}
 }
 
-// --------------------------------------------------------------- dto
-
 type StatusResponse struct {
 	ChannelID string `json:"channelId" example:"12345678"`
 	Login     string `json:"login"     example:"granadyy"`
@@ -359,6 +360,8 @@ type StatusResponse struct {
 	BotEnabled bool `json:"botEnabled"`
 	// The request used a token of the old backend.
 	LegacyToken bool `json:"legacyToken"`
+	// Whether block votes can run: ready | missing_scope | not_affiliate | unavailable
+	BlockVote string `json:"blockVote" example:"ready"`
 }
 
 type PersonalBestBody struct {

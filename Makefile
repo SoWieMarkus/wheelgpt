@@ -7,12 +7,14 @@ SQLC_VERSION := v1.31.1
 # renovate: datasource=github-releases depName=golangci/golangci-lint
 GOLANGCI_LINT_VERSION := v2.15.0
 
+PYTHON ?= python3
+
 SWAG := go run github.com/swaggo/swag/cmd/swag@$(SWAG_VERSION)
 # The dev stack lives in dev/. Pass .env explicitly (if present), compose
 # would otherwise look for it next to the compose file.
 COMPOSE := docker compose -f dev/docker-compose.yml $(if $(wildcard .env),--env-file .env)
 
-.PHONY: help up down logs tools install generate fmt lint test coverage backend website build clean
+.PHONY: help up down logs tools install generate fmt lint test coverage backend website plugin build clean
 
 ## help: list the targets
 help:
@@ -75,6 +77,10 @@ backend:
 website:
 	cd website && npm run dev
 
+## plugin: pack the Openplanet plugin into openplanet/build/wheelgpt.op
+plugin:
+	$(PYTHON) openplanet/pack.py
+
 ## build: build the backend binary and the website bundle
 build:
 	CGO_ENABLED=0 go build -trimpath -o bin/wheelgpt ./cmd/wheelgpt
@@ -82,4 +88,4 @@ build:
 
 ## clean: remove build output and local data
 clean:
-	rm -rf bin website/dist .data coverage.out
+	rm -rf bin website/dist .data coverage.out openplanet/build

@@ -8,6 +8,27 @@ import (
 	"github.com/SoWieMarkus/wheelgpt/internal/platform/store/dbtime"
 )
 
+type BlockVoteGrant struct {
+	ChannelId       string
+	RefreshToken    string
+	Scopes          string
+	BroadcasterType string
+	CreatedAt       int64
+}
+
+type BlockVoteRound struct {
+	ID        int64
+	ChannelId string
+	PollId    string
+	Options   string
+	Votes     string
+	State     string
+	Winner    *int64
+	CreatedAt int64
+	EndsAt    int64
+	EndedAt   *int64
+}
+
 type Channel struct {
 	ID                      string
 	Login                   string

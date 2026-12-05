@@ -23,7 +23,9 @@ void Main()
     // This is to ensure we will never get an integer overflow when no room updates are sent for a long time
     uint previousRoomUpdateTime = Time::Now;
 
-    while(true) 
+    startnew(BlockVote::Loop);
+
+    while(true)
     {
         sleep(CHECK_DELAY);
 

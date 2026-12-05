@@ -17,6 +17,7 @@ import (
 	// Registers the generated OpenAPI spec with swag.
 	_ "github.com/SoWieMarkus/wheelgpt/api/openapi"
 	"github.com/SoWieMarkus/wheelgpt/internal/auth"
+	"github.com/SoWieMarkus/wheelgpt/internal/blockvote"
 	"github.com/SoWieMarkus/wheelgpt/internal/bot"
 	"github.com/SoWieMarkus/wheelgpt/internal/channel"
 	"github.com/SoWieMarkus/wheelgpt/internal/eventsub"
@@ -29,6 +30,7 @@ import (
 // handlers are the HTTP handlers of all feature packages.
 type handlers struct {
 	auth        *auth.Handler
+	blockVote   *blockvote.Handler
 	channel     *channel.Handler
 	ingame      *ingame.Handler
 	leaderboard *leaderboard.Handler
@@ -91,6 +93,7 @@ func newRouter(cfg routerConfig, db server.Pinger, m *metrics.Metrics, h handler
 			r.Use(h.auth.RequireChannel)
 			h.channel.MountProtected(r)
 			h.plugin.MountProtected(r)
+			h.blockVote.MountProtected(r)
 		})
 	})
 	return r, nil

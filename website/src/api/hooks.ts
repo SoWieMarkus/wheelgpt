@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ApiError, api, query } from "./client";
 import type {
+  BlockVoteGrant,
   BotConnection,
   Channel,
   Command,
@@ -22,6 +23,7 @@ import type {
 export const keys = {
   me: ["me"] as const,
   token: ["me", "plugin-token"] as const,
+  blockVote: ["me", "block-vote"] as const,
   commands: ["commands"] as const,
   stats: ["stats"] as const,
   channels: ["channels"] as const,
@@ -42,8 +44,6 @@ async function orNull<T>(request: Promise<T>, ...statuses: number[]): Promise<T 
     throw err;
   }
 }
-
-// --------------------------------------------------------------------- me --
 
 /** The logged in streamer, or null when there is no session. */
 export function useMe() {
@@ -121,7 +121,20 @@ export function useCreatePluginToken() {
   });
 }
 
-// --------------------------------------------------------------- public --
+export function useBlockVote() {
+  return useQuery({
+    queryKey: keys.blockVote,
+    queryFn: () => api<BlockVoteGrant>("/me/block-vote"),
+  });
+}
+
+export function useDisconnectBlockVote() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<undefined>("/me/block-vote", { method: "DELETE" }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.blockVote }),
+  });
+}
 
 export function useCommands() {
   return useQuery({
