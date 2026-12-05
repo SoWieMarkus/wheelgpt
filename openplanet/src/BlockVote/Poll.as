@@ -49,7 +49,7 @@ namespace BlockVote
         const uint MIN_REQUIRED_POLL_OPTIONS = 2;
         const uint MAX_POLL_OPTIONS = 5;
         const int MIN_VOTE_SECONDS = 15;
-        const int MAX_VOTE_SECONDS = 300;
+        const int MAX_VOTE_SECONDS = 180;
 
         namespace PollState
         {
