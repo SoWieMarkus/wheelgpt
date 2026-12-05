@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import {
   ADMIN_PAGE_SIZE,
@@ -82,7 +82,9 @@ function AdminChannels({ ownId }: { ownId: string }) {
       </form>
 
       {live.error && <ErrorNotice error={live.error} />}
-      {deleting && <DeleteChannel channel={deleting} onDone={() => setDeleting(null)} />}
+      {deleting && (
+        <DeleteChannel key={deleting.id} channel={deleting} onDone={() => setDeleting(null)} />
+      )}
 
       {!list.data ? (
         list.error ? (
@@ -199,19 +201,23 @@ function ChannelRow({
         <span className="row admin-table__actions">
           <button
             type="button"
-            className="button button--secondary button--small"
+            className="button button--secondary button--icon"
             disabled={busy}
             onClick={onLive}
+            aria-label={c.isLive ? t.dashboard.endStream : t.dashboard.goLive}
+            title={c.isLive ? t.dashboard.endStream : t.dashboard.goLive}
           >
-            {c.isLive ? t.dashboard.endStream : t.dashboard.goLive}
+            <Icon path={c.isLive ? STOP : PLAY} />
           </button>
           {!own && (
             <button
               type="button"
-              className="button button--danger button--small"
+              className="button button--danger button--icon"
               onClick={onDelete}
+              aria-label={t.admin.delete}
+              title={t.admin.delete}
             >
-              {t.admin.delete}
+              <Icon path={TRASH} />
             </button>
           )}
         </span>
@@ -220,42 +226,87 @@ function ChannelRow({
   );
 }
 
+const PLAY = "M7 4.5v15l12-7.5z";
+const STOP = "M6 6h12v12H6z";
+const TRASH = "M4 7h16M10 11v6M14 11v6M5 7l1 13h12l1-13M9 7V4h6v3";
+
+function Icon({ path }: { path: string }) {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d={path} />
+    </svg>
+  );
+}
+
 function DeleteChannel({ channel, onDone }: { channel: AdminChannel; onDone: () => void }) {
   const [confirmText, setConfirmText] = useState("");
   const remove = useAdminDeleteChannel();
   const { t } = useI18n();
+  const ref = useRef<HTMLDialogElement>(null);
+
+  // Modal: dims the page, traps focus, Escape fires "close". Unmounting removes it.
+  useEffect(() => {
+    const dialog = ref.current;
+    if (dialog && !dialog.open) dialog.showModal();
+  }, []);
+
   return (
-    <Notice tone="warn" title={t.admin.deleteTitle(channel.displayName)}>
-      <p className="small">{t.dashboard.typeToConfirm(<strong>{channel.login}</strong>)}</p>
-      <form
-        className="row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          remove.mutate(channel.id, { onSuccess: onDone });
-        }}
-      >
-        <label className="visually-hidden" htmlFor="admin-confirm-delete">
-          {t.dashboard.channelName}
-        </label>
-        <input
-          id="admin-confirm-delete"
-          value={confirmText}
-          onChange={(e) => setConfirmText(e.currentTarget.value)}
-          autoComplete="off"
-          placeholder={channel.login}
-        />
-        <button
-          type="submit"
-          className="button button--danger"
-          disabled={confirmText !== channel.login || remove.isPending}
+    <dialog
+      ref={ref}
+      className="dialog"
+      aria-labelledby="admin-delete-title"
+      onClose={onDone}
+      onClick={(e) => {
+        // a click on the backdrop lands on the dialog element itself
+        if (e.target === e.currentTarget) onDone();
+      }}
+    >
+      <div className="dialog__body">
+        <h2 id="admin-delete-title" className="dialog__title">
+          {t.admin.deleteTitle(channel.displayName)}
+        </h2>
+        <p className="small">{t.dashboard.typeToConfirm(<strong>{channel.login}</strong>)}</p>
+        <form
+          className="row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            remove.mutate(channel.id, { onSuccess: onDone });
+          }}
         >
-          {t.dashboard.deleteAll}
-        </button>
-        <button type="button" className="button button--secondary" onClick={onDone}>
-          {t.admin.cancel}
-        </button>
-      </form>
-      {remove.error && <ErrorNotice error={remove.error} />}
-    </Notice>
+          <label className="visually-hidden" htmlFor="admin-confirm-delete">
+            {t.dashboard.channelName}
+          </label>
+          <input
+            id="admin-confirm-delete"
+            value={confirmText}
+            onChange={(e) => setConfirmText(e.currentTarget.value)}
+            autoComplete="off"
+            autoFocus
+            placeholder={channel.login}
+          />
+          <button
+            type="submit"
+            className="button button--danger"
+            disabled={confirmText !== channel.login || remove.isPending}
+          >
+            {t.dashboard.deleteAll}
+          </button>
+          <button type="button" className="button button--secondary" onClick={onDone}>
+            {t.admin.cancel}
+          </button>
+        </form>
+        {remove.error && <ErrorNotice error={remove.error} />}
+      </div>
+    </dialog>
   );
 }

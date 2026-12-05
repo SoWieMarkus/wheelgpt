@@ -277,6 +277,7 @@ img {
 
 .lang-switch {
   display: inline-flex;
+  flex-shrink: 0;
   margin: 0;
   padding: 0;
   min-inline-size: 0;
@@ -411,6 +412,12 @@ img {
   min-height: 2.1rem;
   padding: 0.3rem 0.8rem;
   font-size: 0.875rem;
+}
+
+.button--icon {
+  width: 2.1rem;
+  min-height: 2.1rem;
+  padding: 0;
 }
 
 .link-button {
@@ -758,8 +765,54 @@ img {
   margin-block: 1rem;
 }
 
+/* the table has many columns: give the admin page more room than --wrap */
+.wrap.admin {
+  max-width: 88rem;
+}
+
 .admin-table td {
   vertical-align: middle;
+}
+
+.admin-table th,
+.admin-table td {
+  padding-inline: 0.6rem;
+}
+
+.dialog {
+  width: min(32rem, calc(100vw - 2rem));
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--ink);
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 0.55);
+}
+
+.dialog__body {
+  padding: 1.5rem;
+}
+
+.dialog__title {
+  margin: 0 0 0.5rem;
+  font-size: 1.25rem;
+}
+
+.admin-table__channel,
+.admin-table td:nth-child(2) {
+  white-space: nowrap;
+}
+
+/* keep the action buttons in view when the table scrolls sideways */
+.admin-table th:last-child,
+.admin-table td:last-child {
+  position: sticky;
+  right: 0;
+  background: var(--paper);
+  box-shadow: -1px 0 0 var(--line);
 }
 
 .admin-table__status {
@@ -796,6 +849,7 @@ img {
 .admin-table__actions {
   flex-wrap: nowrap;
   justify-content: flex-end;
+  gap: 0.4rem;
 }
 
 .board-controls {
@@ -1160,7 +1214,6 @@ input:not([type="checkbox"]) {
 
 @media (max-width: 34rem) {
   .site-header__inner {
-    flex-wrap: nowrap;
     gap: 0.75rem;
   }
 
