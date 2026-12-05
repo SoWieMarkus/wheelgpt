@@ -257,20 +257,18 @@ function DeleteChannel({ channel, onDone }: { channel: AdminChannel; onDone: () 
   // Modal: dims the page, traps focus, Escape fires "close". Unmounting removes it.
   useEffect(() => {
     const dialog = ref.current;
-    if (dialog && !dialog.open) dialog.showModal();
+    if (!dialog) return;
+    if (!dialog.open) dialog.showModal();
+    // a click on the backdrop lands on the dialog element itself
+    const onBackdrop = (e: MouseEvent) => {
+      if (e.target === dialog) dialog.close();
+    };
+    dialog.addEventListener("click", onBackdrop);
+    return () => dialog.removeEventListener("click", onBackdrop);
   }, []);
 
   return (
-    <dialog
-      ref={ref}
-      className="dialog"
-      aria-labelledby="admin-delete-title"
-      onClose={onDone}
-      onClick={(e) => {
-        // a click on the backdrop lands on the dialog element itself
-        if (e.target === e.currentTarget) onDone();
-      }}
-    >
+    <dialog ref={ref} className="dialog" aria-labelledby="admin-delete-title" onClose={onDone}>
       <div className="dialog__body">
         <h2 id="admin-delete-title" className="dialog__title">
           {t.admin.deleteTitle(channel.displayName)}
