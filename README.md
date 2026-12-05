@@ -93,7 +93,7 @@ In the window:
 
 - **New vote** rolls random blocks. Each one is briefly put on your cursor so viewers see it in your map; the 👁 button shows a single block again, 🎲 rerolls one slot.
 - **Start vote** starts the Twitch poll. You can keep previewing the blocks while it runs.
-- The winner is selected automatically once you stop moving (or right away, or never, see the settings). **F6** or **Select** puts it on your cursor again if you picked another block by accident.
+- The winner lands on your cursor automatically when the vote ends (can be turned off in the settings). **Select** puts it on your cursor again if you picked another block by accident.
 - The gear button sets the number of blocks, the vote duration and the preview. The **Categories** tab limits which blocks can be rolled, and the **Random** tab picks a single random block without a vote.
 
 ## Chat commands
@@ -129,8 +129,7 @@ Block Vote has its own settings under `Settings` → `WheelGPT Plugin` → `Bloc
 | --- | --- |
 | Enable Block Vote | Turns the feature on (off by default) |
 | Show window | Shows the Block Vote window in the editor, same as `Plugins` → `WheelGPT Block Vote` |
-| Auto-select winner | When to put the winner on your cursor: *Off*, *When idle* (default) or *Always* |
-| Apply winner key | Selects the winner, or the last winner again (default `F6`) |
+| Auto-select winner | Puts the winner on your cursor as soon as the vote ends (on by default) |
 
 ## Questions and feedback
 

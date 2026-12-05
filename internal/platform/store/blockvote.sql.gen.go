@@ -9,25 +9,25 @@ import (
 	"context"
 )
 
-const createBlockVoteRound = `-- name: CreateBlockVoteRound :one
-INSERT INTO "BlockVoteRound" ("channelId", "pollId", "options", "votes", "state", "createdAt", "endsAt")
+const createBlockVotePoll = `-- name: CreateBlockVotePoll :one
+INSERT INTO "BlockVotePoll" ("channelId", "twitchPollId", "options", "votes", "state", "createdAt", "endsAt")
 VALUES (?1, ?2, ?3, ?4, 'running', ?5, ?6)
 RETURNING "id"
 `
 
-type CreateBlockVoteRoundParams struct {
-	ChannelID string
-	PollID    string
-	Options   string
-	Votes     string
-	CreatedAt int64
-	EndsAt    int64
+type CreateBlockVotePollParams struct {
+	ChannelID    string
+	TwitchPollID string
+	Options      string
+	Votes        string
+	CreatedAt    int64
+	EndsAt       int64
 }
 
-func (q *Queries) CreateBlockVoteRound(ctx context.Context, arg CreateBlockVoteRoundParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, createBlockVoteRound,
+func (q *Queries) CreateBlockVotePoll(ctx context.Context, arg CreateBlockVotePollParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, createBlockVotePoll,
 		arg.ChannelID,
-		arg.PollID,
+		arg.TwitchPollID,
 		arg.Options,
 		arg.Votes,
 		arg.CreatedAt,
@@ -47,22 +47,22 @@ func (q *Queries) DeleteBlockVoteGrant(ctx context.Context, channelID string) er
 	return err
 }
 
-const deleteChannelBlockVoteRounds = `-- name: DeleteChannelBlockVoteRounds :exec
-DELETE FROM "BlockVoteRound" WHERE "channelId" = ?1
+const deleteChannelBlockVotePolls = `-- name: DeleteChannelBlockVotePolls :exec
+DELETE FROM "BlockVotePoll" WHERE "channelId" = ?1
 `
 
-func (q *Queries) DeleteChannelBlockVoteRounds(ctx context.Context, channelID string) error {
-	_, err := q.db.ExecContext(ctx, deleteChannelBlockVoteRounds, channelID)
+func (q *Queries) DeleteChannelBlockVotePolls(ctx context.Context, channelID string) error {
+	_, err := q.db.ExecContext(ctx, deleteChannelBlockVotePolls, channelID)
 	return err
 }
 
-const endBlockVoteRound = `-- name: EndBlockVoteRound :execrows
-UPDATE "BlockVoteRound"
+const endBlockVotePoll = `-- name: EndBlockVotePoll :execrows
+UPDATE "BlockVotePoll"
 SET "state" = ?1, "votes" = ?2, "winner" = ?3, "endedAt" = ?4
 WHERE "id" = ?5 AND "state" = 'running'
 `
 
-type EndBlockVoteRoundParams struct {
+type EndBlockVotePollParams struct {
 	State   string
 	Votes   string
 	Winner  *int64
@@ -70,8 +70,8 @@ type EndBlockVoteRoundParams struct {
 	ID      int64
 }
 
-func (q *Queries) EndBlockVoteRound(ctx context.Context, arg EndBlockVoteRoundParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, endBlockVoteRound,
+func (q *Queries) EndBlockVotePoll(ctx context.Context, arg EndBlockVotePollParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, endBlockVotePoll,
 		arg.State,
 		arg.Votes,
 		arg.Winner,
@@ -101,17 +101,17 @@ func (q *Queries) GetBlockVoteGrant(ctx context.Context, channelID string) (Bloc
 	return i, err
 }
 
-const latestBlockVoteRound = `-- name: LatestBlockVoteRound :one
-SELECT id, channelId, pollId, options, votes, state, winner, createdAt, endsAt, endedAt FROM "BlockVoteRound" WHERE "channelId" = ?1 ORDER BY "id" DESC LIMIT 1
+const latestBlockVotePoll = `-- name: LatestBlockVotePoll :one
+SELECT id, channelId, twitchPollId, options, votes, state, winner, createdAt, endsAt, endedAt FROM "BlockVotePoll" WHERE "channelId" = ?1 ORDER BY "id" DESC LIMIT 1
 `
 
-func (q *Queries) LatestBlockVoteRound(ctx context.Context, channelID string) (BlockVoteRound, error) {
-	row := q.db.QueryRowContext(ctx, latestBlockVoteRound, channelID)
-	var i BlockVoteRound
+func (q *Queries) LatestBlockVotePoll(ctx context.Context, channelID string) (BlockVotePoll, error) {
+	row := q.db.QueryRowContext(ctx, latestBlockVotePoll, channelID)
+	var i BlockVotePoll
 	err := row.Scan(
 		&i.ID,
 		&i.ChannelId,
-		&i.PollId,
+		&i.TwitchPollId,
 		&i.Options,
 		&i.Votes,
 		&i.State,
@@ -123,23 +123,23 @@ func (q *Queries) LatestBlockVoteRound(ctx context.Context, channelID string) (B
 	return i, err
 }
 
-const listRunningBlockVoteRounds = `-- name: ListRunningBlockVoteRounds :many
-SELECT id, channelId, pollId, options, votes, state, winner, createdAt, endsAt, endedAt FROM "BlockVoteRound" WHERE "state" = 'running' ORDER BY "id"
+const listRunningBlockVotePolls = `-- name: ListRunningBlockVotePolls :many
+SELECT id, channelId, twitchPollId, options, votes, state, winner, createdAt, endsAt, endedAt FROM "BlockVotePoll" WHERE "state" = 'running' ORDER BY "id"
 `
 
-func (q *Queries) ListRunningBlockVoteRounds(ctx context.Context) ([]BlockVoteRound, error) {
-	rows, err := q.db.QueryContext(ctx, listRunningBlockVoteRounds)
+func (q *Queries) ListRunningBlockVotePolls(ctx context.Context) ([]BlockVotePoll, error) {
+	rows, err := q.db.QueryContext(ctx, listRunningBlockVotePolls)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []BlockVoteRound{}
+	items := []BlockVotePoll{}
 	for rows.Next() {
-		var i BlockVoteRound
+		var i BlockVotePoll
 		if err := rows.Scan(
 			&i.ID,
 			&i.ChannelId,
-			&i.PollId,
+			&i.TwitchPollId,
 			&i.Options,
 			&i.Votes,
 			&i.State,
@@ -176,7 +176,7 @@ func (q *Queries) SetBlockVoteRefreshToken(ctx context.Context, arg SetBlockVote
 }
 
 const setBlockVoteVotes = `-- name: SetBlockVoteVotes :exec
-UPDATE "BlockVoteRound" SET "votes" = ?1 WHERE "id" = ?2 AND "state" = 'running'
+UPDATE "BlockVotePoll" SET "votes" = ?1 WHERE "id" = ?2 AND "state" = 'running'
 `
 
 type SetBlockVoteVotesParams struct {

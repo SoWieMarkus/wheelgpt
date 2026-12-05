@@ -11,6 +11,6 @@ var (
 	ErrPollsForbidden = apperr.New(apperr.KindForbidden, "block_vote_poll_forbidden", "Twitch refused to create the poll, check that you are an Affiliate or Partner and reconnect Block Vote on the dashboard")
 	ErrTwitchRejected = apperr.New(apperr.KindConflict, "block_vote_poll_rejected", "Twitch rejected the poll, is another poll running in your channel?")
 	ErrChannelOffline = apperr.New(apperr.KindConflict, "channel_offline", "the stream is not live, block votes only run while live")
-	ErrRoundRunning   = apperr.New(apperr.KindConflict, "block_vote_running", "a block vote is already running, cancel it first")
-	ErrNoRound        = apperr.New(apperr.KindNotFound, "block_vote_not_found", "no block vote is running")
+	ErrPollRunning    = apperr.New(apperr.KindConflict, "block_vote_running", "a block vote is already running, cancel it first")
+	ErrNoPoll         = apperr.New(apperr.KindNotFound, "block_vote_not_found", "no block vote is running")
 )

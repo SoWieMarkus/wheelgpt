@@ -27,13 +27,13 @@ type Repository interface {
 	SetRefreshToken(ctx context.Context, channelID, token string) error
 	DeleteGrant(ctx context.Context, channelID string) error
 
-	CreateRound(ctx context.Context, r Round) (int64, error)
-	LatestRound(ctx context.Context, channelID string) (Round, bool, error)
-	RunningRounds(ctx context.Context) ([]Round, error)
+	CreatePoll(ctx context.Context, r Poll) (int64, error)
+	LatestPoll(ctx context.Context, channelID string) (Poll, bool, error)
+	RunningPolls(ctx context.Context) ([]Poll, error)
 	SetVotes(ctx context.Context, id int64, votes []int64) error
-	// EndRound moves a running round to state. It reports false if the
-	// round was not running anymore.
-	EndRound(ctx context.Context, id int64, state string, votes []int64, winner *int, at time.Time) (bool, error)
+	// EndPoll moves a running poll to state. It reports false if the
+	// poll was not running anymore.
+	EndPoll(ctx context.Context, id int64, state string, votes []int64, winner *int, at time.Time) (bool, error)
 }
 
 type SQLRepository struct {
@@ -93,46 +93,46 @@ func (r *SQLRepository) DeleteGrant(ctx context.Context, channelID string) error
 	return r.st.DeleteBlockVoteGrant(ctx, channelID)
 }
 
-func (r *SQLRepository) CreateRound(ctx context.Context, rd Round) (int64, error) {
-	opts, err := json.Marshal(rd.Options)
+func (r *SQLRepository) CreatePoll(ctx context.Context, p Poll) (int64, error) {
+	opts, err := json.Marshal(p.Options)
 	if err != nil {
 		return 0, err
 	}
-	votes, _ := json.Marshal(rd.Votes)
-	id, err := r.st.CreateBlockVoteRound(ctx, store.CreateBlockVoteRoundParams{
-		ChannelID: rd.ChannelID, PollID: rd.PollID, Options: string(opts), Votes: string(votes),
-		CreatedAt: rd.CreatedAt.UnixMilli(), EndsAt: rd.EndsAt.UnixMilli(),
+	votes, _ := json.Marshal(p.Votes)
+	id, err := r.st.CreateBlockVotePoll(ctx, store.CreateBlockVotePollParams{
+		ChannelID: p.ChannelID, TwitchPollID: p.TwitchPollID, Options: string(opts), Votes: string(votes),
+		CreatedAt: p.CreatedAt.UnixMilli(), EndsAt: p.EndsAt.UnixMilli(),
 	})
 	if err != nil {
-		return 0, fmt.Errorf("create block vote round: %w", err)
+		return 0, fmt.Errorf("create block vote poll: %w", err)
 	}
 	return id, nil
 }
 
-func (r *SQLRepository) LatestRound(ctx context.Context, channelID string) (Round, bool, error) {
-	row, err := r.st.LatestBlockVoteRound(ctx, channelID)
+func (r *SQLRepository) LatestPoll(ctx context.Context, channelID string) (Poll, bool, error) {
+	row, err := r.st.LatestBlockVotePoll(ctx, channelID)
 	if store.IsNotFound(err) {
-		return Round{}, false, nil
+		return Poll{}, false, nil
 	}
 	if err != nil {
-		return Round{}, false, fmt.Errorf("latest block vote round: %w", err)
+		return Poll{}, false, fmt.Errorf("latest block vote poll: %w", err)
 	}
-	rd, err := toRound(row)
-	return rd, err == nil, err
+	p, err := toPoll(row)
+	return p, err == nil, err
 }
 
-func (r *SQLRepository) RunningRounds(ctx context.Context) ([]Round, error) {
-	rows, err := r.st.ListRunningBlockVoteRounds(ctx)
+func (r *SQLRepository) RunningPolls(ctx context.Context) ([]Poll, error) {
+	rows, err := r.st.ListRunningBlockVotePolls(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list running block votes: %w", err)
 	}
-	out := make([]Round, 0, len(rows))
+	out := make([]Poll, 0, len(rows))
 	for _, row := range rows {
-		rd, err := toRound(row)
+		p, err := toPoll(row)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, rd)
+		out = append(out, p)
 	}
 	return out, nil
 }
@@ -142,7 +142,7 @@ func (r *SQLRepository) SetVotes(ctx context.Context, id int64, votes []int64) e
 	return r.st.SetBlockVoteVotes(ctx, store.SetBlockVoteVotesParams{ID: id, Votes: string(b)})
 }
 
-func (r *SQLRepository) EndRound(ctx context.Context, id int64, state string, votes []int64, winner *int, at time.Time) (bool, error) {
+func (r *SQLRepository) EndPoll(ctx context.Context, id int64, state string, votes []int64, winner *int, at time.Time) (bool, error) {
 	b, _ := json.Marshal(votes)
 	var w *int64
 	if winner != nil {
@@ -150,31 +150,31 @@ func (r *SQLRepository) EndRound(ctx context.Context, id int64, state string, vo
 		w = &v
 	}
 	ended := at.UnixMilli()
-	n, err := r.st.EndBlockVoteRound(ctx, store.EndBlockVoteRoundParams{ID: id, State: state, Votes: string(b), Winner: w, EndedAt: &ended})
+	n, err := r.st.EndBlockVotePoll(ctx, store.EndBlockVotePollParams{ID: id, State: state, Votes: string(b), Winner: w, EndedAt: &ended})
 	if err != nil {
-		return false, fmt.Errorf("end block vote round: %w", err)
+		return false, fmt.Errorf("end block vote poll: %w", err)
 	}
 	return n == 1, nil
 }
 
-func toRound(row store.BlockVoteRound) (Round, error) {
-	rd := Round{
-		ID: row.ID, ChannelID: row.ChannelId, PollID: row.PollId, State: row.State,
+func toPoll(row store.BlockVotePoll) (Poll, error) {
+	p := Poll{
+		ID: row.ID, ChannelID: row.ChannelId, TwitchPollID: row.TwitchPollId, State: row.State,
 		CreatedAt: time.UnixMilli(row.CreatedAt).UTC(), EndsAt: time.UnixMilli(row.EndsAt).UTC(),
 	}
-	if err := json.Unmarshal([]byte(row.Options), &rd.Options); err != nil {
-		return rd, fmt.Errorf("decode block vote options: %w", err)
+	if err := json.Unmarshal([]byte(row.Options), &p.Options); err != nil {
+		return p, fmt.Errorf("decode block vote options: %w", err)
 	}
-	if err := json.Unmarshal([]byte(row.Votes), &rd.Votes); err != nil {
-		return rd, fmt.Errorf("decode block vote votes: %w", err)
+	if err := json.Unmarshal([]byte(row.Votes), &p.Votes); err != nil {
+		return p, fmt.Errorf("decode block vote votes: %w", err)
 	}
 	if row.Winner != nil {
 		w := int(*row.Winner)
-		rd.Winner = &w
+		p.Winner = &w
 	}
 	if row.EndedAt != nil {
 		t := time.UnixMilli(*row.EndedAt).UTC()
-		rd.EndedAt = &t
+		p.EndedAt = &t
 	}
-	return rd, nil
+	return p, nil
 }

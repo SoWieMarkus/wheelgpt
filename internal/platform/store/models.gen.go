@@ -16,17 +16,17 @@ type BlockVoteGrant struct {
 	CreatedAt       int64
 }
 
-type BlockVoteRound struct {
-	ID        int64
-	ChannelId string
-	PollId    string
-	Options   string
-	Votes     string
-	State     string
-	Winner    *int64
-	CreatedAt int64
-	EndsAt    int64
-	EndedAt   *int64
+type BlockVotePoll struct {
+	ID           int64
+	ChannelId    string
+	TwitchPollId string
+	Options      string
+	Votes        string
+	State        string
+	Winner       *int64
+	CreatedAt    int64
+	EndsAt       int64
+	EndedAt      *int64
 }
 
 type Channel struct {

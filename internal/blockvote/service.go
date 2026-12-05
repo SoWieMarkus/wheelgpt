@@ -24,7 +24,7 @@ import (
 // PollScope is the scope the streamer grants for block votes.
 const PollScope = "channel:manage:polls"
 
-// Limits of a round.
+// Limits of a poll.
 const (
 	MinOptions  = 2
 	MaxOptions  = twitch.PollMaxChoices
@@ -34,7 +34,7 @@ const (
 	syncEvery = 2 * time.Second
 	// endGrace waits for Twitch to close the poll after its end time.
 	endGrace = 3 * time.Second
-	// giveUpAfter cancels a round whose poll cannot be read anymore.
+	// giveUpAfter cancels a poll whose Twitch poll cannot be read anymore.
 	giveUpAfter = 2 * time.Minute
 )
 
@@ -48,7 +48,7 @@ const (
 	StatusUnavailable  Status = "unavailable"
 )
 
-// Round states.
+// Poll states.
 const (
 	StateRunning   = "running"
 	StateFinished  = "finished"
@@ -62,14 +62,14 @@ type Option struct {
 	Name string `json:"name"`
 }
 
-// Round is one block vote.
-type Round struct {
-	ID        int64
-	ChannelID string
-	PollID    string
-	Options   []Option
-	Votes     []int64
-	State     string
+// Poll is one block vote.
+type Poll struct {
+	ID           int64
+	ChannelID    string
+	TwitchPollID string
+	Options      []Option
+	Votes        []int64
+	State        string
 	// Winner is the index of the picked option once finished.
 	Winner    *int
 	CreatedAt time.Time
@@ -78,7 +78,7 @@ type Round struct {
 }
 
 // TotalVotes sums the votes of all options.
-func (r Round) TotalVotes() int64 {
+func (r Poll) TotalVotes() int64 {
 	var n int64
 	for _, v := range r.Votes {
 		n += v
@@ -135,7 +135,7 @@ type Service struct {
 	mu       sync.Mutex
 	tokens   map[string]accessToken
 	lastSync map[int64]time.Time
-	// locks serializes the work on the rounds of one channel.
+	// locks serializes the work on the polls of one channel.
 	locks map[string]*sync.Mutex
 }
 
@@ -309,122 +309,122 @@ func (s *Service) withToken(ctx context.Context, channelID string, fn func(token
 }
 
 // Start runs a new block vote with the options the plugin rolled.
-func (s *Service) Start(ctx context.Context, channelID string, options []Option, duration time.Duration) (Round, error) {
+func (s *Service) Start(ctx context.Context, channelID string, options []Option, duration time.Duration) (Poll, error) {
 	c, err := s.channels.Get(ctx, channelID)
 	if err != nil {
-		return Round{}, err
+		return Poll{}, err
 	}
 	if !c.Accepting() {
-		return Round{}, ErrChannelOffline
+		return Poll{}, ErrChannelOffline
 	}
 	switch st, err := s.Status(ctx, channelID); {
 	case err != nil:
-		return Round{}, err
+		return Poll{}, err
 	case st == StatusUnavailable:
-		return Round{}, ErrUnavailable
+		return Poll{}, ErrUnavailable
 	case st == StatusMissingScope:
-		return Round{}, ErrMissingScope
+		return Poll{}, ErrMissingScope
 	case st == StatusNotAffiliate:
-		return Round{}, ErrNotAffiliate
+		return Poll{}, ErrNotAffiliate
 	}
 
 	unlock := s.lock(channelID)
 	defer unlock()
 
-	prev, ok, err := s.repo.LatestRound(ctx, channelID)
+	prev, ok, err := s.repo.LatestPoll(ctx, channelID)
 	if err != nil {
-		return Round{}, err
+		return Poll{}, err
 	}
 	if ok && prev.State == StateRunning {
 		if prev, err = s.sync(ctx, prev, true); err != nil {
-			return Round{}, err
+			return Poll{}, err
 		}
 		if prev.State == StateRunning {
-			return Round{}, ErrRoundRunning
+			return Poll{}, ErrPollRunning
 		}
 	}
 
-	var poll twitch.Poll
+	var twitchPoll twitch.Poll
 	err = s.withToken(ctx, channelID, func(token string) error {
 		var err error
-		poll, err = s.tw.CreatePoll(ctx, token, channelID, "Which block comes next?", ChoiceTitles(options), int(duration/time.Second))
+		twitchPoll, err = s.tw.CreatePoll(ctx, token, channelID, "Which block comes next?", ChoiceTitles(options), int(duration/time.Second))
 		return err
 	})
 	if err != nil {
 		s.rec.BlockVote("create_failed")
-		return Round{}, pollError(err)
+		return Poll{}, pollError(err)
 	}
 
 	now := s.now().UTC().Truncate(time.Millisecond)
-	rd := Round{
-		ChannelID: channelID, PollID: poll.ID, Options: options, Votes: make([]int64, len(options)),
+	p := Poll{
+		ChannelID: channelID, TwitchPollID: twitchPoll.ID, Options: options, Votes: make([]int64, len(options)),
 		State: StateRunning, CreatedAt: now, EndsAt: now.Add(duration),
 	}
-	if rd.ID, err = s.repo.CreateRound(ctx, rd); err != nil {
-		return Round{}, err
+	if p.ID, err = s.repo.CreatePoll(ctx, p); err != nil {
+		return Poll{}, err
 	}
 	s.rec.BlockVote("started")
 	if c.Bot.Enabled {
-		s.announcer.Announce(channelID, startMessage(rd, duration), 0)
+		s.announcer.Announce(channelID, startMessage(p, duration), 0)
 	}
-	return rd, nil
+	return p, nil
 }
 
-// Current returns the latest round of a channel. A running round is synced
+// Current returns the latest poll of a channel. A running poll is synced
 // with its Twitch poll first.
-func (s *Service) Current(ctx context.Context, channelID string) (Round, bool, error) {
+func (s *Service) Current(ctx context.Context, channelID string) (Poll, bool, error) {
 	unlock := s.lock(channelID)
 	defer unlock()
-	rd, ok, err := s.repo.LatestRound(ctx, channelID)
+	p, ok, err := s.repo.LatestPoll(ctx, channelID)
 	if err != nil || !ok {
-		return rd, ok, err
+		return p, ok, err
 	}
-	if rd.State == StateRunning {
-		rd, err = s.sync(ctx, rd, false)
+	if p.State == StateRunning {
+		p, err = s.sync(ctx, p, false)
 	}
-	return rd, true, err
+	return p, true, err
 }
 
-// Cancel ends the running round without a winner and removes the poll.
+// Cancel ends the running poll without a winner and removes the Twitch poll.
 func (s *Service) Cancel(ctx context.Context, channelID string) error {
 	unlock := s.lock(channelID)
 	defer unlock()
-	rd, ok, err := s.repo.LatestRound(ctx, channelID)
+	p, ok, err := s.repo.LatestPoll(ctx, channelID)
 	if err != nil {
 		return err
 	}
-	if !ok || rd.State != StateRunning {
-		return ErrNoRound
+	if !ok || p.State != StateRunning {
+		return ErrNoPoll
 	}
 	err = s.withToken(ctx, channelID, func(token string) error {
-		_, err := s.tw.EndPoll(ctx, token, channelID, rd.PollID, twitch.PollArchived)
+		_, err := s.tw.EndPoll(ctx, token, channelID, p.TwitchPollID, twitch.PollArchived)
 		return err
 	})
 	if err != nil {
-		// The poll may already be over, the round is cancelled anyway.
-		slog.WarnContext(ctx, "end poll failed", "channel", channelID, "poll", rd.PollID, "error", err)
+		// The Twitch poll may already be over, ours is cancelled anyway.
+		slog.WarnContext(ctx, "end poll failed", "channel", channelID, "twitchPoll", p.TwitchPollID, "error", err)
 	}
-	if _, err := s.repo.EndRound(ctx, rd.ID, StateCancelled, rd.Votes, nil, s.now()); err != nil {
+	if _, err := s.repo.EndPoll(ctx, p.ID, StateCancelled, p.Votes, nil, s.now()); err != nil {
 		return err
 	}
 	s.rec.BlockVote(StateCancelled)
-	s.dropSync(rd.ID)
+	s.dropSync(p.ID)
 	return nil
 }
 
-// Sweep finishes rounds whose time is up, so the winner is announced even
+// Sweep finishes polls whose time is up, so the winner is announced even
 // when the plugin stopped asking.
 func (s *Service) Sweep(ctx context.Context) error {
-	rounds, err := s.repo.RunningRounds(ctx)
+	polls, err := s.repo.RunningPolls(ctx)
 	if err != nil {
 		return err
 	}
-	for _, rd := range rounds {
-		if s.now().Before(rd.EndsAt.Add(endGrace)) {
+	for _, p := range polls {
+		if s.now().Before(p.EndsAt.Add(endGrace)) {
 			continue
 		}
-		if _, _, err := s.Current(ctx, rd.ChannelID); err != nil {
-			slog.WarnContext(ctx, "block vote sweep failed", "channel", rd.ChannelID, "round", rd.ID, "error", err)
+		if _, _, err := s.Current(ctx, p.ChannelID); err != nil {
+			slog.WarnContext(ctx, "block vote sweep failed", "channel", p.ChannelID, "poll", p.ID, "error", err)
 		}
 	}
 	return nil
@@ -436,71 +436,71 @@ func (s *Service) dropSync(id int64) {
 	s.mu.Unlock()
 }
 
-// sync reads the poll and ends the round when the poll is over. Callers
+// sync reads the Twitch poll and ends ours when it is over. Callers
 // hold the channel lock.
-func (s *Service) sync(ctx context.Context, rd Round, force bool) (Round, error) {
+func (s *Service) sync(ctx context.Context, p Poll, force bool) (Poll, error) {
 	now := s.now()
 	s.mu.Lock()
-	last := s.lastSync[rd.ID]
+	last := s.lastSync[p.ID]
 	if !force && now.Sub(last) < syncEvery {
 		s.mu.Unlock()
-		return rd, nil
+		return p, nil
 	}
-	s.lastSync[rd.ID] = now
+	s.lastSync[p.ID] = now
 	s.mu.Unlock()
 
-	var poll twitch.Poll
-	err := s.withToken(ctx, rd.ChannelID, func(token string) error {
+	var twitchPoll twitch.Poll
+	err := s.withToken(ctx, p.ChannelID, func(token string) error {
 		var err error
-		poll, err = s.tw.GetPoll(ctx, token, rd.ChannelID, rd.PollID)
+		twitchPoll, err = s.tw.GetPoll(ctx, token, p.ChannelID, p.TwitchPollID)
 		return err
 	})
 	if err != nil {
-		if now.After(rd.EndsAt.Add(giveUpAfter)) {
-			slog.WarnContext(ctx, "block vote poll unreadable, cancelling", "channel", rd.ChannelID, "round", rd.ID, "error", err)
-			return s.end(ctx, rd, StateCancelled, rd.Votes, nil)
+		if now.After(p.EndsAt.Add(giveUpAfter)) {
+			slog.WarnContext(ctx, "block vote poll unreadable, cancelling", "channel", p.ChannelID, "poll", p.ID, "error", err)
+			return s.end(ctx, p, StateCancelled, p.Votes, nil)
 		}
 		// Keep the last known state, the plugin asks again.
-		slog.WarnContext(ctx, "read poll failed", "channel", rd.ChannelID, "round", rd.ID, "error", err)
-		return rd, nil
+		slog.WarnContext(ctx, "read poll failed", "channel", p.ChannelID, "poll", p.ID, "error", err)
+		return p, nil
 	}
 
-	votes := pollVotes(poll, len(rd.Options))
-	switch poll.Status {
+	votes := pollVotes(twitchPoll, len(p.Options))
+	switch twitchPoll.Status {
 	case twitch.PollActive:
-		if !slices.Equal(votes, rd.Votes) {
-			if err := s.repo.SetVotes(ctx, rd.ID, votes); err != nil {
-				return rd, err
+		if !slices.Equal(votes, p.Votes) {
+			if err := s.repo.SetVotes(ctx, p.ID, votes); err != nil {
+				return p, err
 			}
-			rd.Votes = votes
+			p.Votes = votes
 		}
-		return rd, nil
+		return p, nil
 	case twitch.PollCompleted, twitch.PollTerminated:
 		w := PickWinner(votes, s.rand)
-		return s.end(ctx, rd, StateFinished, votes, &w)
+		return s.end(ctx, p, StateFinished, votes, &w)
 	default: // archived, moderated, invalid: the poll is gone
-		return s.end(ctx, rd, StateCancelled, votes, nil)
+		return s.end(ctx, p, StateCancelled, votes, nil)
 	}
 }
 
-func (s *Service) end(ctx context.Context, rd Round, state string, votes []int64, winner *int) (Round, error) {
-	ended, err := s.repo.EndRound(ctx, rd.ID, state, votes, winner, s.now())
+func (s *Service) end(ctx context.Context, p Poll, state string, votes []int64, winner *int) (Poll, error) {
+	ended, err := s.repo.EndPoll(ctx, p.ID, state, votes, winner, s.now())
 	if err != nil {
-		return rd, err
+		return p, err
 	}
-	s.dropSync(rd.ID)
+	s.dropSync(p.ID)
 	at := s.now().UTC()
-	rd.State, rd.Votes, rd.Winner, rd.EndedAt = state, votes, winner, &at
+	p.State, p.Votes, p.Winner, p.EndedAt = state, votes, winner, &at
 	if !ended {
-		return rd, nil
+		return p, nil
 	}
 	s.rec.BlockVote(state)
 	if state == StateFinished {
-		if c, err := s.channels.Get(ctx, rd.ChannelID); err == nil && c.Bot.Enabled {
-			s.announcer.Announce(rd.ChannelID, resultMessage(rd), 0)
+		if c, err := s.channels.Get(ctx, p.ChannelID); err == nil && c.Bot.Enabled {
+			s.announcer.Announce(p.ChannelID, resultMessage(p), 0)
 		}
 	}
-	return rd, nil
+	return p, nil
 }
 
 // pollVotes maps the poll choices (in creation order) to the options.
@@ -538,21 +538,21 @@ func ChoiceTitles(options []Option) []string {
 	return out
 }
 
-func startMessage(rd Round, d time.Duration) string {
-	parts := make([]string, len(rd.Options))
-	for i, o := range rd.Options {
+func startMessage(p Poll, d time.Duration) string {
+	parts := make([]string, len(p.Options))
+	for i, o := range p.Options {
 		parts[i] = fmt.Sprintf("%d) %s", i+1, o.Name)
 	}
 	return fmt.Sprintf("Block vote! Which block comes next? Vote in the poll (%ds): %s", int(d/time.Second), strings.Join(parts, " "))
 }
 
-func resultMessage(rd Round) string {
-	w := rd.Options[*rd.Winner]
-	total := rd.TotalVotes()
+func resultMessage(p Poll) string {
+	w := p.Options[*p.Winner]
+	total := p.TotalVotes()
 	if total == 0 {
 		return "Nobody voted, the dice picked the next block: " + w.Name
 	}
-	return fmt.Sprintf("Chat picked the next block: %s (%d of %d votes)", w.Name, rd.Votes[*rd.Winner], total)
+	return fmt.Sprintf("Chat picked the next block: %s (%d of %d votes)", w.Name, p.Votes[*p.Winner], total)
 }
 
 // pollError maps Twitch errors of the poll creation to API errors.

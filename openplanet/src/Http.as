@@ -6,8 +6,7 @@ string GetBackendUrl(string endpoint)
     return url + endpoint;
 }
 
-// Sends one request to the WheelGPT API and waits for the answer. An empty
-// body sends no body. Warns about an invalid token (401).
+// Sends one request to the WheelGPT API and waits for the answer. An empty body sends no body.
 Net::HttpRequest@ RunRequestAsync(Net::HttpMethod method, const string &in path, const string &in body)
 {
     auto request = Net::HttpRequest();
@@ -65,8 +64,7 @@ class ApiResponse
     }
 }
 
-// Sends one request and parses the JSON response. data may be null for
-// requests without a body.
+// Sends one request and parses the JSON response. data may be null for requests without a body.
 ApiResponse@ RequestJsonAsync(Net::HttpMethod method, const string &in path, const Json::Value@ data = null)
 {
     auto request = RunRequestAsync(method, path, data is null ? "" : Json::Write(data));

@@ -314,7 +314,7 @@ func (r *SQLRepository) Delete(ctx context.Context, id string) error {
 		for _, step := range []func(context.Context, string) error{
 			q.DeleteMap, q.DeleteRoom, q.DeleteChannelResults, q.DeleteChannelRounds,
 			q.DeleteChannelAllTime, q.DeletePluginToken, q.DeleteChannelSessions,
-			q.DeleteBlockVoteGrant, q.DeleteChannelBlockVoteRounds,
+			q.DeleteBlockVoteGrant, q.DeleteChannelBlockVotePolls,
 			q.DeleteChannelState, q.DeleteChannel,
 		} {
 			if err := step(ctx, id); err != nil {

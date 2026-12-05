@@ -25,7 +25,7 @@ func NewHandler(service *Service, pluginChannel func(r *http.Request) string) *H
 // group.
 func (h *Handler) MountPlugin(r chi.Router) {
 	r.Get("/block-vote", h.current)
-	r.Post("/block-vote/rounds", h.start)
+	r.Post("/block-vote/polls", h.start)
 	r.Post("/block-vote/cancel", h.cancel)
 }
 
@@ -35,7 +35,7 @@ func (h *Handler) MountProtected(r chi.Router) {
 	r.Delete("/me/block-vote", h.disconnect)
 }
 
-// current returns whether block votes can run and the latest round.
+// current returns whether block votes can run and the latest poll.
 //
 //	@Summary		Current block vote
 //	@Description	The latest block vote of the channel, synced with its Twitch poll. Poll this while a vote runs.
@@ -53,14 +53,14 @@ func (h *Handler) current(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := CurrentResponse{Status: string(st)}
-	rd, ok, err := h.service.Current(r.Context(), id)
+	p, ok, err := h.service.Current(r.Context(), id)
 	if err != nil {
 		httpx.Error(w, r, err)
 		return
 	}
 	if ok {
-		res := toRoundResponse(rd, h.service.now())
-		out.Round = &res
+		res := toPollResponse(p, h.service.now())
+		out.Poll = &res
 	}
 	httpx.JSON(w, http.StatusOK, out)
 }
@@ -74,12 +74,12 @@ func (h *Handler) current(w http.ResponseWriter, r *http.Request) {
 //	@Produce		json
 //	@Security		PluginToken
 //	@Param			body	body		StartBody	true	"options"
-//	@Success		201		{object}	RoundResponse
+//	@Success		201		{object}	PollResponse
 //	@Failure		400		{object}	httpx.Problem
 //	@Failure		401		{object}	httpx.Problem
 //	@Failure		403		{object}	httpx.Problem	"missing permission or not an affiliate"
 //	@Failure		409		{object}	httpx.Problem	"offline, a vote is running or Twitch rejected the poll"
-//	@Router			/plugin/block-vote/rounds [post]
+//	@Router			/plugin/block-vote/polls [post]
 func (h *Handler) start(w http.ResponseWriter, r *http.Request) {
 	body, err := httpx.Decode[StartBody](w, r)
 	if err != nil {
@@ -90,12 +90,12 @@ func (h *Handler) start(w http.ResponseWriter, r *http.Request) {
 	for i, o := range body.Options {
 		opts[i] = Option(o)
 	}
-	rd, err := h.service.Start(r.Context(), h.pluginChannel(r), opts, time.Duration(body.DurationSeconds)*time.Second)
+	p, err := h.service.Start(r.Context(), h.pluginChannel(r), opts, time.Duration(body.DurationSeconds)*time.Second)
 	if err != nil {
 		httpx.Error(w, r, err)
 		return
 	}
-	httpx.JSON(w, http.StatusCreated, toRoundResponse(rd, h.service.now()))
+	httpx.JSON(w, http.StatusCreated, toPollResponse(p, h.service.now()))
 }
 
 // cancel ends the running vote without a winner.
@@ -160,8 +160,8 @@ type StartBody struct {
 
 type CurrentResponse struct {
 	// ready | missing_scope | not_affiliate | unavailable
-	Status string         `json:"status" example:"ready"`
-	Round  *RoundResponse `json:"round,omitempty" binding:"optional"`
+	Status string        `json:"status" example:"ready"`
+	Poll   *PollResponse `json:"poll,omitempty" binding:"optional"`
 }
 
 type OptionResponse struct {
@@ -170,7 +170,7 @@ type OptionResponse struct {
 	Votes int64  `json:"votes" example:"7"`
 }
 
-type RoundResponse struct {
+type PollResponse struct {
 	ID int64 `json:"id" example:"3"`
 	// running | finished | cancelled
 	State      string           `json:"state" example:"running"`
@@ -191,20 +191,20 @@ type GrantResponse struct {
 	BroadcasterType string `json:"broadcasterType" example:"affiliate"`
 }
 
-func toRoundResponse(rd Round, now time.Time) RoundResponse {
-	out := RoundResponse{
-		ID: rd.ID, State: rd.State, TotalVotes: rd.TotalVotes(), EndsAt: rd.EndsAt, Winner: rd.Winner,
-		Options: make([]OptionResponse, len(rd.Options)),
+func toPollResponse(p Poll, now time.Time) PollResponse {
+	out := PollResponse{
+		ID: p.ID, State: p.State, TotalVotes: p.TotalVotes(), EndsAt: p.EndsAt, Winner: p.Winner,
+		Options: make([]OptionResponse, len(p.Options)),
 	}
-	for i, o := range rd.Options {
+	for i, o := range p.Options {
 		var v int64
-		if i < len(rd.Votes) {
-			v = rd.Votes[i]
+		if i < len(p.Votes) {
+			v = p.Votes[i]
 		}
 		out.Options[i] = OptionResponse{ID: o.ID, Name: o.Name, Votes: v}
 	}
-	if rd.State == StateRunning {
-		out.RemainingMs = max(0, rd.EndsAt.Sub(now).Milliseconds())
+	if p.State == StateRunning {
+		out.RemainingMs = max(0, p.EndsAt.Sub(now).Milliseconds())
 	}
 	return out
 }

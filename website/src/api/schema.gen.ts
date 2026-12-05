@@ -1208,7 +1208,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/plugin/block-vote/rounds": {
+  "/plugin/block-vote/polls": {
     parameters: {
       query?: never;
       header?: never;
@@ -1241,7 +1241,7 @@ export interface paths {
             [name: string]: unknown;
           };
           content: {
-            "application/json": components["schemas"]["blockvote.RoundResponse"];
+            "application/json": components["schemas"]["blockvote.PollResponse"];
           };
         };
         /** @description Bad Request */
@@ -1706,7 +1706,7 @@ export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
     "blockvote.CurrentResponse": {
-      round?: components["schemas"]["blockvote.RoundResponse"];
+      poll?: components["schemas"]["blockvote.PollResponse"];
       /**
        * @description ready | missing_scope | not_affiliate | unavailable
        * @example ready
@@ -1740,7 +1740,7 @@ export interface components {
       /** @example 7 */
       votes: number;
     };
-    "blockvote.RoundResponse": {
+    "blockvote.PollResponse": {
       endsAt: string;
       /** @example 3 */
       id: number;

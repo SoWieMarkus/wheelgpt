@@ -1,4 +1,4 @@
-"""Packs the Openplanet plugin: info.toml and src/*.as into build/wheelgpt.op.
+"""Packs the Openplanet plugin: info.toml and every .as file under src/ into build/wheelgpt.op.
 
 Run it with `make plugin` from the repository root. Paths inside the archive
 always use "/", also on Windows, so Openplanet finds the scripts.
@@ -13,7 +13,7 @@ OUT = ROOT / "build" / "wheelgpt.op"
 
 def main() -> None:
     OUT.parent.mkdir(exist_ok=True)
-    files = [ROOT / "info.toml", *sorted((ROOT / "src").glob("*.as"))]
+    files = [ROOT / "info.toml", *sorted((ROOT / "src").rglob("*.as"))]
     with zipfile.ZipFile(OUT, "w", zipfile.ZIP_DEFLATED) as op:
         for f in files:
             op.write(f, f.relative_to(ROOT).as_posix())

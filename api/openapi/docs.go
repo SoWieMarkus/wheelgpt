@@ -842,7 +842,7 @@ const docTemplate = `{
                 }
             }
         },
-        "/plugin/block-vote/rounds": {
+        "/plugin/block-vote/polls": {
             "post": {
                 "security": [
                     {
@@ -875,7 +875,7 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/blockvote.RoundResponse"
+                            "$ref": "#/definitions/blockvote.PollResponse"
                         }
                     },
                     "400": {
@@ -1213,8 +1213,8 @@ const docTemplate = `{
                 "status"
             ],
             "properties": {
-                "round": {
-                    "$ref": "#/definitions/blockvote.RoundResponse"
+                "poll": {
+                    "$ref": "#/definitions/blockvote.PollResponse"
                 },
                 "status": {
                     "description": "ready | missing_scope | not_affiliate | unavailable",
@@ -1287,7 +1287,7 @@ const docTemplate = `{
                 }
             }
         },
-        "blockvote.RoundResponse": {
+        "blockvote.PollResponse": {
             "type": "object",
             "required": [
                 "endsAt",

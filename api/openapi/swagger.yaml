@@ -2,8 +2,8 @@ basePath: /api/v1
 definitions:
   blockvote.CurrentResponse:
     properties:
-      round:
-        $ref: '#/definitions/blockvote.RoundResponse'
+      poll:
+        $ref: '#/definitions/blockvote.PollResponse'
       status:
         description: ready | missing_scope | not_affiliate | unavailable
         example: ready
@@ -58,7 +58,7 @@ definitions:
     - name
     - votes
     type: object
-  blockvote.RoundResponse:
+  blockvote.PollResponse:
     properties:
       endsAt:
         type: string
@@ -1177,7 +1177,7 @@ paths:
       summary: Cancel the block vote
       tags:
       - plugin
-  /plugin/block-vote/rounds:
+  /plugin/block-vote/polls:
     post:
       consumes:
       - application/json
@@ -1197,7 +1197,7 @@ paths:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/blockvote.RoundResponse'
+            $ref: '#/definitions/blockvote.PollResponse'
         "400":
           description: Bad Request
           schema:

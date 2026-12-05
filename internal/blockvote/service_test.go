@@ -201,17 +201,17 @@ func TestStartNeedsLiveAndGrant(t *testing.T) {
 	}
 }
 
-func TestRoundFinishes(t *testing.T) {
+func TestPollFinishes(t *testing.T) {
 	e := newEnv(t)
 	ctx := t.Context()
 	e.grant(t, "partner")
 
-	rd, err := e.svc.Start(ctx, chID, opts, time.Minute)
+	p, err := e.svc.Start(ctx, chID, opts, time.Minute)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rd.State != StateRunning || !rd.EndsAt.Equal(e.now.Add(time.Minute)) {
-		t.Fatalf("round = %+v", rd)
+	if p.State != StateRunning || !p.EndsAt.Equal(e.now.Add(time.Minute)) {
+		t.Fatalf("poll = %+v", p)
 	}
 	if got := strings.Join(e.tw.created, "|"); got != "1 RoadTechStraight|2 PlatformTechLoopStart|3 Gate" {
 		t.Fatalf("choices = %s", got)
@@ -219,24 +219,24 @@ func TestRoundFinishes(t *testing.T) {
 	if msgs := e.chat.messages(); len(msgs) != 1 || !strings.Contains(msgs[0], "1) RoadTechStraight") {
 		t.Fatalf("start message = %v", msgs)
 	}
-	if _, err := e.svc.Start(ctx, chID, opts, time.Minute); !errors.Is(err, ErrRoundRunning) {
+	if _, err := e.svc.Start(ctx, chID, opts, time.Minute); !errors.Is(err, ErrPollRunning) {
 		t.Fatalf("second start: %v", err)
 	}
 
 	// Votes come in.
 	e.tw.set(twitch.PollActive, 1, 4, 2)
 	e.advance(5 * time.Second)
-	rd, _, err = e.svc.Current(ctx, chID)
-	if err != nil || rd.TotalVotes() != 7 || rd.State != StateRunning {
-		t.Fatalf("current = %+v, %v", rd, err)
+	p, _, err = e.svc.Current(ctx, chID)
+	if err != nil || p.TotalVotes() != 7 || p.State != StateRunning {
+		t.Fatalf("current = %+v, %v", p, err)
 	}
 
 	// The poll ends.
 	e.tw.set(twitch.PollCompleted, 1, 5, 2)
 	e.advance(time.Minute)
-	rd, _, err = e.svc.Current(ctx, chID)
-	if err != nil || rd.State != StateFinished || rd.Winner == nil || *rd.Winner != 1 {
-		t.Fatalf("finished = %+v, %v", rd, err)
+	p, _, err = e.svc.Current(ctx, chID)
+	if err != nil || p.State != StateFinished || p.Winner == nil || *p.Winner != 1 {
+		t.Fatalf("finished = %+v, %v", p, err)
 	}
 	msgs := e.chat.messages()
 	if len(msgs) != 2 || msgs[1] != "Chat picked the next block: PlatformTechLoopStart (5 of 8 votes)" {
@@ -245,9 +245,9 @@ func TestRoundFinishes(t *testing.T) {
 
 	// Asking again neither changes nor announces anything.
 	e.advance(5 * time.Second)
-	rd, _, _ = e.svc.Current(ctx, chID)
-	if rd.State != StateFinished || len(e.chat.messages()) != 2 {
-		t.Fatalf("after finish: %+v %v", rd, e.chat.messages())
+	p, _, _ = e.svc.Current(ctx, chID)
+	if p.State != StateFinished || len(e.chat.messages()) != 2 {
+		t.Fatalf("after finish: %+v %v", p, e.chat.messages())
 	}
 
 	// A new vote can start now.
@@ -265,12 +265,12 @@ func TestSyncIsThrottled(t *testing.T) {
 	}
 	e.advance(3 * time.Second)
 	e.tw.set(twitch.PollActive, 1, 0, 0)
-	rd, _, _ := e.svc.Current(ctx, chID)
+	p, _, _ := e.svc.Current(ctx, chID)
 	e.tw.set(twitch.PollActive, 9, 0, 0)
 	e.advance(time.Second)
-	rd2, _, _ := e.svc.Current(ctx, chID)
-	if rd.TotalVotes() != 1 || rd2.TotalVotes() != 1 {
-		t.Fatalf("throttle: %d %d", rd.TotalVotes(), rd2.TotalVotes())
+	p2, _, _ := e.svc.Current(ctx, chID)
+	if p.TotalVotes() != 1 || p2.TotalVotes() != 1 {
+		t.Fatalf("throttle: %d %d", p.TotalVotes(), p2.TotalVotes())
 	}
 }
 
@@ -278,8 +278,8 @@ func TestCancel(t *testing.T) {
 	e := newEnv(t)
 	ctx := t.Context()
 	e.grant(t, "affiliate")
-	if err := e.svc.Cancel(ctx, chID); !errors.Is(err, ErrNoRound) {
-		t.Fatalf("cancel without round: %v", err)
+	if err := e.svc.Cancel(ctx, chID); !errors.Is(err, ErrNoPoll) {
+		t.Fatalf("cancel without poll: %v", err)
 	}
 	if _, err := e.svc.Start(ctx, chID, opts, time.Minute); err != nil {
 		t.Fatal(err)
@@ -290,16 +290,16 @@ func TestCancel(t *testing.T) {
 	if len(e.tw.ended) != 1 || e.tw.ended[0] != "poll-1:"+twitch.PollArchived {
 		t.Fatalf("ended = %v", e.tw.ended)
 	}
-	rd, _, _ := e.svc.Current(ctx, chID)
-	if rd.State != StateCancelled || rd.Winner != nil {
-		t.Fatalf("round = %+v", rd)
+	p, _, _ := e.svc.Current(ctx, chID)
+	if p.State != StateCancelled || p.Winner != nil {
+		t.Fatalf("poll = %+v", p)
 	}
 	if len(e.chat.messages()) != 1 {
 		t.Fatalf("a cancelled vote must not announce a winner: %v", e.chat.messages())
 	}
 }
 
-func TestDeletedPollCancelsRound(t *testing.T) {
+func TestDeletedTwitchPollCancelsPoll(t *testing.T) {
 	e := newEnv(t)
 	ctx := t.Context()
 	e.grant(t, "affiliate")
@@ -308,9 +308,9 @@ func TestDeletedPollCancelsRound(t *testing.T) {
 	}
 	e.tw.set(twitch.PollArchived)
 	e.advance(5 * time.Second)
-	rd, _, _ := e.svc.Current(ctx, chID)
-	if rd.State != StateCancelled {
-		t.Fatalf("state = %s", rd.State)
+	p, _, _ := e.svc.Current(ctx, chID)
+	if p.State != StateCancelled {
+		t.Fatalf("state = %s", p.State)
 	}
 }
 

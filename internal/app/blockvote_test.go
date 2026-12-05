@@ -24,32 +24,32 @@ func TestBlockVoteSimulated(t *testing.T) {
 		t.Fatalf("grant = %s", r.raw)
 	}
 
-	s.expect(s.do(http.MethodPost, "/api/v1/plugin/block-vote/rounds", blockVoteBody, "Authorization", auth), http.StatusConflict, "channel_offline")
+	s.expect(s.do(http.MethodPost, "/api/v1/plugin/block-vote/polls", blockVoteBody, "Authorization", auth), http.StatusConflict, "channel_offline")
 	s.expect(s.do(http.MethodPut, "/api/v1/me/live", nil), http.StatusOK, "")
 
 	bad := strings.Replace(blockVoteBody, `"durationSeconds":30`, `"durationSeconds":5`, 1)
-	s.expect(s.do(http.MethodPost, "/api/v1/plugin/block-vote/rounds", bad, "Authorization", auth), http.StatusBadRequest, "validation_failed")
+	s.expect(s.do(http.MethodPost, "/api/v1/plugin/block-vote/polls", bad, "Authorization", auth), http.StatusBadRequest, "validation_failed")
 	one := `{"durationSeconds":30,"options":[{"id":"Gate","name":"Gate"}]}`
-	s.expect(s.do(http.MethodPost, "/api/v1/plugin/block-vote/rounds", one, "Authorization", auth), http.StatusBadRequest, "validation_failed")
+	s.expect(s.do(http.MethodPost, "/api/v1/plugin/block-vote/polls", one, "Authorization", auth), http.StatusBadRequest, "validation_failed")
 
-	r = s.do(http.MethodPost, "/api/v1/plugin/block-vote/rounds", blockVoteBody, "Authorization", auth)
+	r = s.do(http.MethodPost, "/api/v1/plugin/block-vote/polls", blockVoteBody, "Authorization", auth)
 	s.expect(r, http.StatusCreated, "")
 	if r.body["state"] != "running" || r.body["remainingMs"].(float64) <= 0 {
-		t.Fatalf("round = %s", r.raw)
+		t.Fatalf("poll = %s", r.raw)
 	}
-	s.expect(s.do(http.MethodPost, "/api/v1/plugin/block-vote/rounds", blockVoteBody, "Authorization", auth), http.StatusConflict, "block_vote_running")
+	s.expect(s.do(http.MethodPost, "/api/v1/plugin/block-vote/polls", blockVoteBody, "Authorization", auth), http.StatusConflict, "block_vote_running")
 
 	r = s.do(http.MethodGet, "/api/v1/plugin/block-vote", nil, "Authorization", auth)
 	s.expect(r, http.StatusOK, "")
-	round := r.body["round"].(map[string]any)
-	if r.body["status"] != "ready" || round["state"] != "running" || len(round["options"].([]any)) != 2 {
+	poll := r.body["poll"].(map[string]any)
+	if r.body["status"] != "ready" || poll["state"] != "running" || len(poll["options"].([]any)) != 2 {
 		t.Fatalf("current = %s", r.raw)
 	}
 
 	s.expect(s.do(http.MethodPost, "/api/v1/plugin/block-vote/cancel", nil, "Authorization", auth), http.StatusNoContent, "")
 	s.expect(s.do(http.MethodPost, "/api/v1/plugin/block-vote/cancel", nil, "Authorization", auth), http.StatusNotFound, "block_vote_not_found")
 	r = s.do(http.MethodGet, "/api/v1/plugin/block-vote", nil, "Authorization", auth)
-	if r.body["round"].(map[string]any)["state"] != "cancelled" {
+	if r.body["poll"].(map[string]any)["state"] != "cancelled" {
 		t.Fatalf("after cancel = %s", r.raw)
 	}
 	if !strings.Contains(s.chat.last(), "Block vote!") {
@@ -73,6 +73,6 @@ func TestBlockVoteUnavailable(t *testing.T) {
 	if err := s.comps.channels.SetLive(t.Context(), "100", true); err != nil {
 		t.Fatal(err)
 	}
-	s.expect(s.do(http.MethodPost, "/api/v1/plugin/block-vote/rounds", blockVoteBody, "Authorization", auth), http.StatusServiceUnavailable, "block_vote_unavailable")
+	s.expect(s.do(http.MethodPost, "/api/v1/plugin/block-vote/polls", blockVoteBody, "Authorization", auth), http.StatusServiceUnavailable, "block_vote_unavailable")
 	s.expect(s.do(http.MethodGet, "/api/v1/auth/twitch/block-vote", nil), http.StatusServiceUnavailable, "")
 }
