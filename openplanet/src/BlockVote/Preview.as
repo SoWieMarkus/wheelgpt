@@ -9,7 +9,7 @@ namespace BlockVote
         // Ends the block shown now early, set by a new preview or "Stop preview".
         bool skip = false;
 
-        array<Poll::Option@>@ Options()
+        array<BlockVote::Poll::Option@>@ Options()
         {
             if (Poll::IsRunning()) return Poll::current.options;
             return Candidates::list;

@@ -2,6 +2,15 @@ namespace BlockVote
 {
     namespace Window
     {
+        const int MIN_PREVIEW_SECONDS = 1;
+        const int MAX_PREVIEW_SECONDS = 10;
+
+        const float WINDOW_WIDTH = 400;
+        const float SLIDER_WIDTH = 160;
+        const float RESULTS_WIDTH = 340;
+        // Marks the block that is on the cursor during a preview (yellow).
+        const string PREVIEW_HIGHLIGHT = "\\$ff0";
+
         // A green button, so "Start vote" stands out.
         bool StartVoteButton(const string &in label)
         {
@@ -138,9 +147,9 @@ namespace BlockVote
             if (UI::BeginPopup("BlockPollOptions"))
             {
                 UI::SetNextItemWidth(SLIDER_WIDTH);
-                Setting_BlockVote_Options = UI::SliderInt("Blocks per vote", Setting_BlockVote_Options, MIN_REQUIRED_POLL_OPTIONS, MAX_POLL_OPTIONS);
+                Setting_BlockVote_Options = UI::SliderInt("Blocks per vote", Setting_BlockVote_Options, Poll::MIN_REQUIRED_POLL_OPTIONS, Poll::MAX_POLL_OPTIONS);
                 UI::SetNextItemWidth(SLIDER_WIDTH);
-                Setting_BlockVote_Duration = UI::SliderInt("Vote seconds", Setting_BlockVote_Duration, MIN_VOTE_SECONDS, MAX_VOTE_SECONDS);
+                Setting_BlockVote_Duration = UI::SliderInt("Vote seconds", Setting_BlockVote_Duration, Poll::MIN_VOTE_SECONDS, Poll::MAX_VOTE_SECONDS);
                 Setting_BlockVote_AutoPreshow = UI::Checkbox("Preview all on the cursor after rolling", Setting_BlockVote_AutoPreshow);
                 UI::SetNextItemWidth(SLIDER_WIDTH);
                 Setting_BlockVote_PreshowSeconds = UI::SliderInt("Preview seconds", Setting_BlockVote_PreshowSeconds, MIN_PREVIEW_SECONDS, MAX_PREVIEW_SECONDS);
@@ -195,7 +204,7 @@ namespace BlockVote
             UI::SameLine();
             RenderPollOptionsButton();
 
-            UI::BeginDisabled(!IsReady() || Poll::busy || Candidates::list.Length < MIN_REQUIRED_POLL_OPTIONS);
+            UI::BeginDisabled(!IsReady() || Poll::busy || Candidates::list.Length < Poll::MIN_REQUIRED_POLL_OPTIONS);
             if (StartVoteButton(Icons::Play + " Start vote (" + Setting_BlockVote_Duration + "s)")) startnew(Poll::Start);
             UI::EndDisabled();
         }

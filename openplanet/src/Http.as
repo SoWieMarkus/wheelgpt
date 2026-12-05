@@ -1,4 +1,4 @@
-string TEST_ENVIRONMENT_URL = "http://localhost:3000/api/";
+string TEST_ENVIRONMENT_URL = "http://localhost:8080/api/";
 
 string GetBackendUrl(string endpoint)
 {

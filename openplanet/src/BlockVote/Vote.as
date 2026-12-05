@@ -3,7 +3,7 @@ namespace BlockVote
     namespace Candidates
     {
         // Candidates rolled locally, not sent yet.
-        array<Poll::Option@> list;
+        array<BlockVote::Poll::Option@> list;
 
         array<string> Ids()
         {
@@ -24,7 +24,7 @@ namespace BlockVote
                 if (b is null) break;
                 list.InsertLast(b.ToOption());
             }
-            if (list.Length < MIN_REQUIRED_POLL_OPTIONS)
+            if (list.Length < Poll::MIN_REQUIRED_POLL_OPTIONS)
             {
                 UI::ShowNotification(NOTIFICATION_TITLE, "Not enough blocks, allow more categories.");
             }
@@ -58,9 +58,9 @@ namespace BlockVote
     namespace Winner
     {
         // The winner, waiting to be put on the cursor.
-        Poll::Option@ pending = null;
+        BlockVote::Poll::Option@ pending = null;
         // The block chat won last. Kept after it was selected, so some maybe not so talented streamers (granadyy) can select it again after picking another block by accident.
-        Poll::Option@ last = null;
+        BlockVote::Poll::Option@ last = null;
 
         void Apply()
         {

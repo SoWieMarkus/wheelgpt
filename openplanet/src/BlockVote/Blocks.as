@@ -1,5 +1,7 @@
 namespace BlockVote
 {
+    const string HUMANIZE_REGEX = "[a-z0-9](?=[A-Z])|[A-Z](?=[A-Z][a-z])|[A-Za-z](?=[0-9])";
+
     // "CheckpointSlope2Up" -> "Checkpoint Slope 2 Up", "GTCurve" -> "GT Curve".
     string Humanize(const string &in raw)
     {
@@ -49,6 +51,8 @@ namespace BlockVote
 
     namespace Inventory
     {
+        const string DEFAULT_BLOCK_CATEGORY = "Other";
+
         class Block
         {
             string id;
@@ -78,9 +82,9 @@ namespace BlockVote
                 this.name = Humanize(rest);
             }
 
-            Poll::Option@ ToOption()
+            BlockVote::Poll::Option@ ToOption()
             {
-                return Poll::Option(id, name, Humanize(category));
+                return BlockVote::Poll::Option(id, name, Humanize(category));
             }
         }
 
@@ -150,6 +154,9 @@ namespace BlockVote
 
     namespace Categories
     {
+        // Separates the categories in Setting_BlockVote_ExcludedCategories.
+        const string CATEGORY_SEPARATOR = "|";
+
         array<string>@ Excluded()
         {
             return Setting_BlockVote_ExcludedCategories.Split(CATEGORY_SEPARATOR);
@@ -166,7 +173,7 @@ namespace BlockVote
             int at = list.Find(category);
             if (excluded && at < 0) list.InsertLast(category);
             if (!excluded && at >= 0) list.RemoveAt(at);
-            // An empty setting splits into [""]; drop it so the setting has no leading "|".
+            // An empty setting splits into [""]; drop it so the setting has no leading separator.
             int empty = list.Find("");
             if (empty >= 0) list.RemoveAt(empty);
             Setting_BlockVote_ExcludedCategories = Text::Join(list, CATEGORY_SEPARATOR);

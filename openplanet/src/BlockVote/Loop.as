@@ -1,5 +1,14 @@
 namespace BlockVote
 {
+    // Used by every part of Block Vote.
+    const string NOTIFICATION_TITLE = "WheelGPT Block Vote";
+    // Orange, for error notifications.
+    const vec4 ERROR_COLOR = vec4(0.8f, 0.544f, 0.16f, 1.0f);
+
+    const uint LOOP_INTERVAL_MS = 100;
+    // To get the current results of the vote from the wheelgpt backend I send requests to the backend in intervals. The duration between these intervals is defined in this constant.
+    const uint FETCH_RUNNING_MS = 2000;
+
     void Loop()
     {
         uint lastFetch = 0;
@@ -45,24 +54,4 @@ namespace BlockVote
             Winner::TryAutoApply();
         }
     }
-}
-
-void RenderMenu()
-{
-    if (!Setting_BlockVote_Enabled) return;
-    if (UI::MenuItem(Icons::Cube + " WheelGPT Block Vote", "", Setting_BlockVote_ShowWindow))
-    {
-        Setting_BlockVote_ShowWindow = !Setting_BlockVote_ShowWindow;
-    }
-}
-
-void RenderInterface()
-{
-    BlockVote::Window::Render();
-}
-
-void OnSettingsChanged()
-{
-    // If the user updated the token or something else we trigger a new fetch to the WheelGPT backend to check if the new token now is valid.
-    BlockVote::Poll::fetchNow = true;
 }

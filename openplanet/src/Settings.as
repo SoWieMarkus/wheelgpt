@@ -42,7 +42,7 @@ int Setting_BlockVote_RunningPollId = -1;
 [Setting category="Dev" name="Debug Mode" description="Enables additional debug output in the console."]
 bool Setting_DebugMode = false;
 
-[Setting category="Dev" name="Test Local" description="If enabled, the backend URL will be set to http://localhost:3000/api/."]
+[Setting category="Dev" name="Test Local" description="If enabled, the backend URL will be set to http://localhost:8080/api/."]
 bool Setting_TestLocal = false;
 
 [Setting category="Dev" name="Retries for Map" min=0 max=10 description="The number of retries for sending the map to the backend. If set to 0, no retries will be made."]

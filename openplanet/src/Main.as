@@ -72,3 +72,23 @@ void Main()
 
 }
 
+
+void RenderMenu()
+{
+    // We currently only show a window for the Block Vote feature.
+    if (!Setting_BlockVote_Enabled) return;
+    if (UI::MenuItem(Icons::Cube + " WheelGPT Block Vote", "", Setting_BlockVote_ShowWindow))
+    {
+        Setting_BlockVote_ShowWindow = !Setting_BlockVote_ShowWindow;
+    }
+}
+
+void RenderInterface()
+{
+    BlockVote::Window::Render();
+}
+
+void OnSettingsChanged()
+{
+    BlockVote::Poll::fetchNow = true;
+}

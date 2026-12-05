@@ -1,5 +1,25 @@
 namespace BlockVote
 {
+    namespace Availability
+    {
+        const string READY = "ready";
+        const string MISSING_SCOPE = "missing_scope";
+        const string NOT_AFFILIATE = "not_affiliate";
+        const string UNAVAILABLE = "unavailable";
+        const string INVALID_TOKEN = "invalid_token";
+        const string UNREACHABLE = "unreachable";
+        const string UNKNOWN = "";
+
+        const dictionary MESSAGES = {
+            {INVALID_TOKEN, "WheelGPT does not accept your token. Create a new one on your WheelGPT dashboard and paste it in the plugin settings."},
+            {UNREACHABLE, "WheelGPT is not reachable. Check your internet connection or the Backend URL in the plugin settings."},
+            {MISSING_SCOPE, "WheelGPT needs permission to create polls. Connect Block Vote on wheelgpt.dev/dashboard."},
+            {NOT_AFFILIATE, "Twitch polls are only available for Affiliates and Partners."},
+            {UNAVAILABLE, "Block votes are not available on this WheelGPT server."},
+            {UNKNOWN, "Checking WheelGPT ..."}
+        };
+    }
+
     // The status of the block vote feature from the wheelgpt backend. There a quite a few possible things why the block vote may not be available (missing twitch authentication, not an affiliate, backend is down, invalid token, etc.)
     string availability = Availability::UNKNOWN;
 
@@ -18,6 +38,26 @@ namespace BlockVote
 
     namespace Poll
     {
+        namespace HTTP
+        {
+            const string BLOCK_VOTE = "v1/plugin/block-vote";
+            const string START_POLL = "v1/plugin/block-vote/polls";
+            const string CANCEL_POLL = "v1/plugin/block-vote/cancel";
+        }
+
+        // The limits the API checks when a vote starts (StartBody in internal/blockvote/handler.go).
+        const uint MIN_REQUIRED_POLL_OPTIONS = 2;
+        const uint MAX_POLL_OPTIONS = 5;
+        const int MIN_VOTE_SECONDS = 15;
+        const int MAX_VOTE_SECONDS = 300;
+
+        namespace PollState
+        {
+            const string RUNNING = "running";
+            const string FINISHED = "finished";
+            const string CANCELLED = "cancelled";
+        }
+
         class Option
         {
             string id;
