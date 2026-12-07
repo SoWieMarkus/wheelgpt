@@ -8,8 +8,7 @@
 <p align="center">
   <a href="https://wheelgpt.dev"><strong>wheelgpt.dev</strong></a> ·
   <a href="https://openplanet.dev/plugin/wheelgpt-plugin">Openplanet plugin</a> ·
-  <a href="https://wheelgpt.dev/api/docs/">API docs</a> ·
-  <a href="./docs/switchover.md">Switchover guide</a>
+  <a href="https://wheelgpt.dev/api/docs/">API docs</a>
 </p>
 
 <p align="center">
@@ -183,7 +182,6 @@ The layout follows [bookmarks](https://github.com/SoWieMarkus/bookmarks).
 | `dev/` | Docker Compose stack for local development |
 | `monitoring/` | Prometheus, alerts and the Grafana dashboard |
 | `openplanet/` | Openplanet plugin |
-| `docs/switchover.md` | Moving from the old TypeScript bot |
 
 </details>
 
