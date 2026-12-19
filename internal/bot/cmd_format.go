@@ -9,8 +9,8 @@ import (
 
 func formatCommand() *Command {
 	return &Command{
-		Name: "format", Access: Everyone, Cooldown: 5 * time.Second,
-		Usage:       "!format @viewer",
+		Name: "wgpt-format", Access: Everyone, Cooldown: 5 * time.Second,
+		Usage:       "!wgpt-format @viewer",
 		Description: "Explain the time format for guesses.",
 		Run:         runFormat,
 	}

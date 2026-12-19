@@ -114,7 +114,7 @@ export const en = {
     commands: {
       wheelgpt: "What is this bot?",
       "wgpt-emotes": "List the 7TV emotes WheelGPT uses. Add them to your channel.",
-      format: "Explain the time format for guesses.",
+      "wgpt-format": "Explain the time format for guesses.",
       guess: "Guess the streamer's next personal best on the current map.",
       "wgpt-leaderboard": "Top guessers of this month or of all time, or one viewer's position.",
       map: "Show the current map with its medals and links.",

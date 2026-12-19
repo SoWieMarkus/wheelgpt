@@ -110,7 +110,7 @@ export const fr: Messages = {
     commands: {
       wheelgpt: "C'est quoi ce bot ?",
       "wgpt-emotes": "Liste les emotes 7TV utilisées par WheelGPT. Ajoute-les à ta chaîne.",
-      format: "Explique le format des temps pour les prédictions.",
+      "wgpt-format": "Explique le format des temps pour les prédictions.",
       guess: "Devine le prochain record personnel du streamer sur la map en cours.",
       "wgpt-leaderboard":
         "Les meilleurs pronostiqueurs du mois ou de tous les temps, ou la position d'un viewer.",

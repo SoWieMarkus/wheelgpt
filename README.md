@@ -106,7 +106,7 @@ In the window:
 | `!map` | | Show the current map with its medals and links | everyone |
 | `!room` | | Show the server room the streamer is playing in | everyone |
 | `!lb [all \| name]` | `!wgpt-leaderboard` | Top guessers of this month or of all time, or one viewer's position | everyone |
-| `!format @viewer` | | Explain the time format for guesses | everyone |
+| `!wgpt-format @viewer` | | Explain the time format for guesses | everyone |
 | `!wgpt-emotes` | | List the 7TV emotes WheelGPT uses | moderators |
 | `!wheelgpt` | `!wgpt` | What is this bot? | everyone |
 
