@@ -13,7 +13,7 @@
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "generate:api": "node -e \"fs.mkdirSync('node_modules/.cache', { recursive: true })\" && swagger2openapi --yaml=false --outfile node_modules/.cache/openapi3.json ../api/openapi/swagger.json && openapi-typescript node_modules/.cache/openapi3.json -o src/api/schema.gen.ts && oxfmt src/api/schema.gen.ts"
+    "generate:api": "node -e \"fs.mkdirSync('node_modules/.cache', { recursive: true })\" && swagger2openapi --yaml=false --outfile node_modules/.cache/openapi3.json ../api/openapi/swagger.json && swagger-typescript-api generate --path node_modules/.cache/openapi3.json --output src/api --name schema.gen.ts --no-client --enum-style=union --silent && oxfmt src/api/schema.gen.ts"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.0",
@@ -30,9 +30,9 @@
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.0",
     "jsdom": "31.0.1",
-    "openapi-typescript": "7.13.0",
     "oxfmt": "0.80.0",
     "oxlint": "1.96.0",
+    "swagger-typescript-api": "13.15.0",
     "swagger2openapi": "7.0.8",
     "typescript": "7.0.2",
     "vite": "8.4.0",
