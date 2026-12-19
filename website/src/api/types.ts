@@ -1,26 +1,24 @@
 // Friendly names for the generated API schema. Run `make generate` after
 // changing the Go handlers to refresh schema.gen.ts.
-import type { components } from "./schema.gen";
+import type * as Schemas from "./schema.gen";
 
-type Schemas = components["schemas"];
-
-export type Problem = Schemas["httpx.Problem"];
-export type Channel = Schemas["channel.SummaryResponse"];
-export type Me = Schemas["channel.MeResponse"];
-export type Settings = Schemas["channel.SettingsResponse"];
-export type SettingsBody = Schemas["channel.SettingsBody"];
-export type BotConnection = Schemas["channel.BotResponse"];
-export type Stats = Schemas["channel.StatsResponse"];
-export type Command = Schemas["bot.CommandResponse"];
-export type GameMap = Schemas["ingame.MapResponse"];
-export type Medals = Schemas["ingame.Medals"];
-export type Room = Schemas["ingame.RoomBody"];
-export type Periods = Schemas["leaderboard.PeriodsResponse"];
-export type Entry = Schemas["leaderboard.EntryResponse"];
-export type TokenInfo = Schemas["plugin.TokenInfoResponse"];
-export type TokenCreated = Schemas["plugin.TokenCreatedResponse"];
-export type BlockVoteGrant = Schemas["blockvote.GrantResponse"];
-export type AdminChannel = Schemas["admin.ChannelResponse"];
+export type Problem = Schemas.HttpxProblem;
+export type Channel = Schemas.ChannelSummaryResponse;
+export type Me = Schemas.ChannelMeResponse;
+export type Settings = Schemas.ChannelSettingsResponse;
+export type SettingsBody = Schemas.ChannelSettingsBody;
+export type BotConnection = Schemas.ChannelBotResponse;
+export type Stats = Schemas.ChannelStatsResponse;
+export type Command = Schemas.BotCommandResponse;
+export type GameMap = Schemas.IngameMapResponse;
+export type Medals = Schemas.IngameMedals;
+export type Room = Schemas.IngameRoomBody;
+export type Periods = Schemas.LeaderboardPeriodsResponse;
+export type Entry = Schemas.LeaderboardEntryResponse;
+export type TokenInfo = Schemas.PluginTokenInfoResponse;
+export type TokenCreated = Schemas.PluginTokenCreatedResponse;
+export type BlockVoteGrant = Schemas.BlockvoteGrantResponse;
+export type AdminChannel = Schemas.AdminChannelResponse;
 
 export interface List<T> {
   items: T[];
