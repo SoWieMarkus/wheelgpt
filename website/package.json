@@ -16,8 +16,8 @@
     "generate:api": "node -e \"fs.mkdirSync('node_modules/.cache', { recursive: true })\" && swagger2openapi --yaml=false --outfile node_modules/.cache/openapi3.json ../api/openapi/swagger.json && swagger-typescript-api generate --path node_modules/.cache/openapi3.json --output src/api --name schema.gen.ts --no-client --enum-style=union --silent && oxfmt src/api/schema.gen.ts"
   },
   "dependencies": {
-    "@fontsource-variable/geist": "^5.3.0",
-    "@fontsource-variable/geist-mono": "^5.3.0",
+    "@fontsource-variable/geist": "^6.0.0",
+    "@fontsource-variable/geist-mono": "^6.0.0",
     "@tanstack/react-query": "^5.108.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
