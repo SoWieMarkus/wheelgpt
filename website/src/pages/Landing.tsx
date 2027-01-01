@@ -1,8 +1,8 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { loginUrl } from "../api/client";
-import { useChannels, useCommands, useMe, useStats } from "../api/hooks";
-import { Avatar, Emote, ErrorNotice, LiveBadge, Loading } from "../components/ui";
+import { useChannels, useCommands, useMe } from "../api/hooks";
+import { Avatar, Emote, ErrorNotice, LiveBadge, Skeleton } from "../components/ui";
 import { useI18n } from "../i18n";
 
 export function Landing() {
@@ -12,17 +12,12 @@ export function Landing() {
     <>
       <section className="intro wrap">
         <div className="intro__text">
-          <p className="eyebrow">{t.landing.eyebrow}</p>
-          <h1 className="visually-hidden">WheelGPT</h1>
+          <h1>{t.landing.title}</h1>
           <p className="lede">
             {t.landing.lede}
             <Emote name="HeyGuys" file="hey_guys" />
           </p>
-          <p className="intro__more">
-            {t.landing.intro(
-              <a href="https://openplanet.dev/plugin/wheelgpt-plugin">{t.landing.pluginName}</a>,
-            )}
-          </p>
+          <p>{t.landing.intro}</p>
           <div className="intro__actions">
             {session ? (
               <Link to="/dashboard" className="button">
@@ -46,7 +41,7 @@ export function Landing() {
 
       <section className="wrap section" aria-labelledby="commands">
         <h2 id="commands">{t.landing.commandsTitle}</h2>
-        <p className="section__lede">{t.landing.commandsLede(<code>h:mm:ss.xxx</code>)}</p>
+        <p className="muted">{t.landing.commandsLede(<code>h:mm:ss.xxx</code>)}</p>
         <Commands />
       </section>
 
@@ -139,7 +134,7 @@ function ChatSample() {
 function Commands() {
   const { data, error, isPending, refetch } = useCommands();
   const { t } = useI18n();
-  if (isPending) return <Loading />;
+  if (isPending) return <Skeleton rows={10} />;
   if (error) return <ErrorNotice error={error} retry={() => void refetch()} />;
   return (
     <div className="table-scroll">
@@ -182,33 +177,36 @@ function OtherNames({ command }: { command: { name: string; aliases: string[]; u
   );
 }
 
+const STREAMERS_SHOWN = 24;
+
 function Streamers() {
   const channels = useChannels();
-  const stats = useStats();
+  const [all, setAll] = useState(false);
   const { t } = useI18n();
 
-  if (channels.isPending) return <Loading />;
+  if (channels.isPending) return <Skeleton rows={4} />;
   if (channels.error) {
     return <ErrorNotice error={channels.error} retry={() => void channels.refetch()} />;
   }
   const list = channels.data.items;
+  if (list.length === 0) return <p className="muted">{t.landing.noStreamers}</p>;
   return (
     <>
-      {stats.data && <p className="section__lede">{t.landing.channelCount(stats.data.channels)}</p>}
-      {list.length === 0 ? (
-        <p className="muted">{t.landing.noStreamers}</p>
-      ) : (
-        <ul className="streamers">
-          {list.map((c) => (
-            <li key={c.id}>
-              <Link to={`/c/${c.login}`} className="streamer">
-                <Avatar src={c.profileImage} name={c.displayName} size={44} />
-                <span className="streamer__name">{c.displayName}</span>
-                <LiveBadge live={c.isLive} />
-              </Link>
-            </li>
-          ))}
-        </ul>
+      <ul className="streamers">
+        {(all ? list : list.slice(0, STREAMERS_SHOWN)).map((c) => (
+          <li key={c.id}>
+            <Link to={`/c/${c.login}`} className="streamer">
+              <Avatar src={c.profileImage} name={c.displayName} size={44} />
+              <span className="streamer__name">{c.displayName}</span>
+              <LiveBadge live={c.isLive} />
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {!all && list.length > STREAMERS_SHOWN && (
+        <button type="button" className="button button--secondary" onClick={() => setAll(true)}>
+          {t.landing.showMore}
+        </button>
       )}
     </>
   );

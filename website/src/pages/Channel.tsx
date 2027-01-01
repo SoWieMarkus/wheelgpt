@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { ApiError } from "../api/client";
 import { BOARD_PAGE_SIZE, useBoard, useChannel, useMap, usePeriods, useRoom } from "../api/hooks";
-import { Avatar, ErrorNotice, LiveBadge, Loading, Medals, Notice } from "../components/ui";
+import { Avatar, ErrorNotice, LiveBadge, Medals, Skeleton } from "../components/ui";
 import { useI18n } from "../i18n";
 import { formatNumber, monthLabel } from "../lib/format";
 
@@ -53,6 +53,24 @@ export function Channel() {
     );
   }
 
+  if (info.error) {
+    return (
+      <div className="wrap section">
+        <ErrorNotice error={info.error} retry={() => void info.refetch()} />
+      </div>
+    );
+  }
+
+  // One skeleton until everything above and in the table is known, so nothing jumps.
+  const boardError = periods.error ?? board.error;
+  if (!info.data || map.isPending || room.isPending || (!board.data && !boardError)) {
+    return (
+      <div className="wrap channel">
+        <Skeleton head rows={12} />
+      </div>
+    );
+  }
+
   // This month and last month as tabs, all time last, older months in a menu.
   const months = (periods.data?.periods ?? []).filter((p) => p !== "all-time");
   const tabs = [...months.slice(0, 2), "all-time"];
@@ -65,45 +83,33 @@ export function Channel() {
   return (
     <div className="wrap channel">
       <header className="channel-head">
-        {ch ? (
-          <>
-            <Avatar src={ch.profileImage} name={ch.displayName} size={72} />
-            <div>
-              <p className="eyebrow">{t.channel.eyebrow}</p>
-              <h1>{ch.displayName}</h1>
-              <p className="muted">
-                <LiveBadge live={ch.isLive} /> ·{" "}
-                <a href={`https://twitch.tv/${ch.login}`}>twitch.tv/{ch.login}</a>
-              </p>
-            </div>
-          </>
-        ) : (
-          <Loading />
-        )}
+        <Avatar src={ch.profileImage} name={ch.displayName} size={72} />
+        <div>
+          <h1>{t.channel.title(ch.displayName)}</h1>
+          <p className="links">
+            <LiveBadge live={ch.isLive} />
+            <a href={`https://twitch.tv/${ch.login}`}>twitch.tv/{ch.login}</a>
+          </p>
+        </div>
       </header>
 
       {map.data && (
-        <aside className="now-driving" aria-label={t.channel.currentMap}>
-          <p className="small muted">{t.channel.driving}</p>
-          <p className="map-name">{map.data.name}</p>
-          <p className="muted small">{t.channel.by(map.data.author)}</p>
-          <Medals medals={map.data.medals} />
-          <p className="small">
-            {map.data.tmxUrl && (
-              <>
-                <a href={map.data.tmxUrl}>Trackmania Exchange</a> ·{" "}
-              </>
-            )}
-            <a href={map.data.trackmaniaIoUrl}>trackmania.io</a>
-            {room.data && (
-              <>
-                {" "}
-                · {t.channel.room} <strong>{room.data.name}</strong> ({room.data.numberOfPlayers}/
-                {room.data.maxPlayers})
-              </>
-            )}
+        <section className="now-driving" aria-label={t.channel.currentMap}>
+          <p className="now-driving__map">
+            {t.channel.driving(<strong>{map.data.name}</strong>, map.data.author)}
           </p>
-        </aside>
+          <Medals medals={map.data.medals} />
+          <p className="links small">
+            {room.data && (
+              <span>
+                {t.channel.room} {room.data.name} ({room.data.numberOfPlayers}/
+                {room.data.maxPlayers})
+              </span>
+            )}
+            {map.data.tmxUrl && <a href={map.data.tmxUrl}>Trackmania Exchange</a>}
+            <a href={map.data.trackmaniaIoUrl}>trackmania.io</a>
+          </p>
+        </section>
       )}
 
       <div className="board-controls">
@@ -158,22 +164,23 @@ export function Channel() {
       </div>
 
       {!board.data ? (
-        board.error ? (
-          <ErrorNotice error={board.error} retry={() => void board.refetch()} />
-        ) : (
-          <Loading />
+        boardError && (
+          <ErrorNotice
+            error={boardError}
+            retry={() => void (periods.error ? periods.refetch() : board.refetch())}
+          />
         )
       ) : board.data.items.length === 0 ? (
-        <Notice>
+        <p className="muted">
           {q
             ? t.channel.nobodyCalled(q)
             : period === current
               ? t.channel.noPointsMonth
               : t.channel.noPoints}
-        </Notice>
+        </p>
       ) : (
         <>
-          <p className="muted small">{t.channel.summary(total)}</p>
+          <p className="muted small">{t.channel.scoring}</p>
           <div className="table-scroll">
             <table className="table board">
               <thead>

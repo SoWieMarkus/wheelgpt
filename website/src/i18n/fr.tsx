@@ -1,8 +1,6 @@
 import type { ReactNode } from "react";
 import { Mail, type Messages } from "./en";
 
-const n = (v: number) => v.toLocaleString("fr");
-
 export const fr: Messages = {
   locale: "fr",
   meta: {
@@ -28,8 +26,10 @@ export const fr: Messages = {
   },
 
   ui: {
-    offline: "hors ligne",
-    live: "en direct",
+    cancel: "Annuler",
+    help: "Plus d'informations",
+    offline: "Hors ligne",
+    live: "En direct",
     loading: "Chargement…",
     errorTitle: "Ça n'a pas marché.",
     retry: "Réessayer",
@@ -54,18 +54,11 @@ export const fr: Messages = {
   },
 
   landing: {
-    eyebrow: "Un bot Twitch pour les streams Trackmania",
+    title: "Un bot Twitch pour les streams Trackmania",
+    showMore: "Afficher plus",
     lede: "Jaaa hello guys! My name is WheelGPT! And especially mothers love me!",
-    intro: (plugin: ReactNode) => (
-      <>
-        Je suis un bot Twitch conçu spécialement pour les streamers Trackmania. Grâce à moi, tes
-        viewers peuvent toujours voir sur quelle map tu joues. Ils peuvent aussi deviner ton
-        prochain record personnel et, dans l'éditeur de maps, voter pour ton prochain bloc. Pour que
-        tout fonctionne bien, installe le {plugin}. Curieux ? Alors ajoute WheelGPT à ta chaîne dès
-        maintenant !
-      </>
-    ),
-    pluginName: "plugin OpenPlanet",
+    intro:
+      "Je dis à tes viewers sur quelle map tu joues. Ils peuvent deviner ton prochain record personnel et voter pour ton prochain bloc dans l'éditeur de maps. Pour ça, il me faut le plugin Openplanet dans ton jeu.",
     openDashboard: "Ouvrir ton tableau de bord",
     getPlugin: "Télécharger le plugin",
     commandsTitle: "Commandes du chat",
@@ -76,8 +69,6 @@ export const fr: Messages = {
       </>
     ),
     streamersTitle: "Streamers qui utilisent WheelGPT",
-    channelCount: (c: number) =>
-      `${n(c)} ${c === 1 ? "chaîne utilise" : "chaînes utilisent"} WheelGPT.`,
     noStreamers: "Personne n'est encore listé. Tu pourrais être le premier.",
     badges: {
       mod: "Modérateur",
@@ -123,16 +114,20 @@ export const fr: Messages = {
   },
 
   channel: {
+    title: (name: string) => `Classement de ${name}`,
+    scoring: "Une prédiction parfaite rapporte 5 points, la plus proche 1 point.",
     notFoundTitle: "Chaîne introuvable",
     notFound: (name: ReactNode, link: (text: string) => ReactNode) => (
       <>
         {name} n'utilise pas WheelGPT. {link("Voir qui l'utilise.")}
       </>
     ),
-    eyebrow: "Classement des prédictions",
     currentMap: "Map en cours",
-    driving: "En piste en ce moment",
-    by: (author: string) => `par ${author}`,
+    driving: (map: ReactNode, author: string) => (
+      <>
+        En piste sur {map} par {author}
+      </>
+    ),
     room: "Salon",
     period: "Période",
     olderMonths: "Mois précédents",
@@ -142,8 +137,6 @@ export const fr: Messages = {
     noPointsMonth:
       "Pas encore de points ce mois-ci. Le premier record personnel du mois lance la course.",
     noPoints: "Aucun point sur cette période.",
-    summary: (c: number) =>
-      `${n(c)} ${c === 1 ? "pronostiqueur" : "pronostiqueurs"} avec des points · prédiction parfaite 5 points, la plus proche 1 point`,
     viewer: "Viewer",
     points: "Points",
     perfect: "Parfaites",
@@ -154,6 +147,15 @@ export const fr: Messages = {
   },
 
   dashboard: {
+    tokenLastUsed: (date: string) => `Utilisé pour la dernière fois le ${date}`,
+    tokenUnused: "Pas encore utilisé",
+    blockVoteHelp: {
+      ready:
+        "Active-le dans Openplanet sous Settings > WheelGPT Plugin > Block Vote, puis lance un vote dans l'éditeur de maps.",
+      missing_scope:
+        "Twitch te demande d'autoriser « Gérer les sondages ». WheelGPT ne s'en sert que pour les votes de blocs.",
+      not_affiliate: "Reconnecte-toi une fois que tu l'es.",
+    } as Record<string, string>,
     publicBoard: "Classement public",
     loggedOutTitle: "Ton tableau de bord",
     loggedOutLede:
@@ -162,17 +164,11 @@ export const fr: Messages = {
 
     devTitle: "Mode dev",
     devIntro:
-      "Ce serveur tourne en mode dev. Fais comme si tu étais en direct pour tester le plugin sans streamer.",
-    devLive: "En direct (simulé)",
-    devOffline: "Hors ligne",
-    devLiveHelp:
-      "La map, le salon et les records personnels envoyés par le plugin sont acceptés. Terminer le stream les efface comme une vraie fin de stream.",
-    devOfflineHelp: "Hors ligne, les données du plugin sont refusées.",
+      "Le serveur n'accepte les données du plugin que lorsque tu es en direct. Passe en direct ici pour tester le plugin sans streamer.",
     endStream: "Terminer le stream",
     goLive: "Passer en direct",
 
     botTitle: "Bot",
-    botIntro: "WheelGPT répond dans ton chat Twitch tant qu'il est connecté.",
     chatStatus: {
       enabled: "Lit ton chat",
       unknown: "Twitch n'a pas répondu",
@@ -188,11 +184,9 @@ export const fr: Messages = {
       </>
     ),
     tryAgainLater: "Réessaie de te connecter dans un instant.",
-    oneMoreStep: "Encore une étape",
     needsAuth: (cmd: ReactNode, link: (text: string) => ReactNode) => (
       <>
-        Reconnecte-toi pour que Twitch laisse le bot entrer dans ton chat, ou tape {cmd} dans ton
-        chat. {link("Se reconnecter")}
+        {link("Reconnecte-toi")} pour laisser le bot entrer dans ton chat, ou tapes-y {cmd}.
       </>
     ),
     legacyAuth: (link: (text: string) => ReactNode) => (
@@ -213,47 +207,32 @@ export const fr: Messages = {
         Colle-le dans {path} et garde-le pour toi.
       </>
     ),
-    tokenPath: "Settings → WheelGPT → Token",
-    newToken: "Ton nouveau token (affiché une seule fois)",
-    copyNow: "Copie-le maintenant. Nous n'en gardons qu'une empreinte.",
-    tokenCreated: (created: string, lastUsed?: string) =>
-      `Créé le ${created}${lastUsed ? `, utilisé pour la dernière fois le ${lastUsed}` : ", pas encore utilisé"}.`,
+    tokenPath: "Settings > WheelGPT Plugin > Info > Token",
+    newToken: "Ton nouveau token",
+    copyNow: "Copie-le maintenant. Il n'est affiché qu'une seule fois.",
     legacyToken: "Ton token de l'ancien site fonctionne encore. Un nouveau token le remplace.",
-    noToken: "Tu n'as pas encore de token.",
     confirmNewToken: "Le token actuel cessera de fonctionner. En créer un nouveau ?",
     createNewToken: "Créer un nouveau token",
     createToken: "Créer un token",
 
     blockVoteTitle: "Block Vote",
     blockVoteIntro:
-      "Laisse le chat choisir le prochain bloc dans l'éditeur. Le plugin tire quelques blocs au hasard, les montre en stream et lance un sondage Twitch. Le gagnant arrive sur ton curseur.",
+      "Le chat choisit ton prochain bloc dans l'éditeur de maps avec un sondage Twitch.",
     blockVoteStatus: {
-      ready:
-        "Prêt : active Block Vote dans le plugin (Settings → WheelGPT Plugin → Block Vote) et lance un vote dans l'éditeur",
+      ready: "Prêt",
       missing_scope: "Il manque l'autorisation de créer des sondages",
-      not_affiliate: "Les sondages Twitch sont réservés aux Affiliés et Partenaires",
-      unavailable: "Non disponible sur ce serveur",
+      not_affiliate: "Twitch réserve les sondages aux Affiliés et Partenaires",
     } as Record<string, string>,
-    blockVoteConnectedTitle: "Block Vote est connecté",
-    blockVoteConnected: "Ouvre l'éditeur et la fenêtre WheelGPT Block Vote dans Openplanet.",
-    blockVoteNeedsPermissionTitle: "Encore une autorisation",
-    blockVoteNeedsPermission:
-      "WheelGPT doit pouvoir créer des sondages sur ta chaîne. Connecte Block Vote une fois : Twitch te demande d'autoriser « Gérer les sondages ». Le jeton est stocké chiffré, utilisé uniquement pour les votes de blocs, et tu peux le déconnecter à tout moment.",
-    blockVoteNotAffiliate:
-      "Twitch ne propose les sondages qu'aux Affiliés et Partenaires. Une fois que tu l'es, reconnecte-toi pour que WheelGPT le sache.",
-    blockVoteUnavailable:
-      "L'opérateur de ce serveur WheelGPT n'a pas activé les votes de blocs. Le bouton de bloc aléatoire du plugin fonctionne quand même.",
     blockVoteConnect: "Connecter Block Vote",
     blockVoteReconnect: "Reconnecter",
     blockVoteDisconnect: "Déconnecter Block Vote",
 
     settingsTitle: "Prédictions",
-    settingsIntro: "Comment le jeu de prédictions fonctionne sur ta chaîne.",
     delay: "Délai d'annonce",
     seconds: "secondes",
     delayHelp:
       "Attendre ce délai avant d'annoncer un record, pour que le chat ne le voie pas avant ton stream. Règle-le sur le délai de ton stream.",
-    minAge: "Prédictions de dernière seconde",
+    minAge: "Ignorer les prédictions de dernière seconde",
     minAgeHelp:
       "Ignorer les prédictions faites ou modifiées moins de ce délai avant le record. Empêche de deviner en te regardant franchir la ligne d'arrivée.",
     listPublic: "Lister ma chaîne sur wheelgpt.dev",
@@ -266,17 +245,21 @@ export const fr: Messages = {
     deleteIntro:
       "Retire le bot de ta chaîne et supprime tes réglages, ton token et tes classements. Cette action est irréversible.",
     typeToConfirm: (login: ReactNode) => <>Tape {login} pour confirmer.</>,
-    channelName: "Nom de la chaîne",
     deleteAll: "Tout supprimer",
   },
 
   admin: {
+    id: "ID Twitch",
+    liveHelp: "Le prochain événement Twitch ou un redémarrage du serveur annule ce choix.",
+    chatStatus: {
+      enabled: "Connecté",
+      unknown: "Pas de réponse de Twitch",
+      needs_authorization: "Accès refusé par Twitch",
+      disabled: "Déconnecté",
+    } as Record<string, string>,
     title: "Admin",
-    intro:
-      "Toutes les chaînes, même celles qui ne sont pas listées. Le bouton live agit comme les événements de stream de Twitch ; le prochain vrai événement ou un redémarrage du serveur l'écrase.",
     search: "Login, nom ou id",
     none: "Aucune chaîne trouvée.",
-    summary: (total: number) => <>{n(total)} chaînes</>,
     channel: "Chaîne",
     stream: "Stream",
     chat: "Bot",
@@ -284,13 +267,11 @@ export const fr: Messages = {
     listed: "Listée",
     created: "Depuis",
     actions: "Actions",
-    legacy: "ancien login",
-    yes: "oui",
-    no: "non",
+    legacy: "Ancienne connexion",
+    yes: "Oui",
+    no: "Non",
     delete: "Supprimer",
-    cancel: "Annuler",
     deleteTitle: (name: string) => `Supprimer ${name} et toutes ses données ?`,
-    dashboardLink: "Admin",
   },
 
   legal: {
@@ -363,9 +344,9 @@ export const fr: Messages = {
         </p>
       </>
     ),
-    notFoundTitle: "Sortie de piste",
+    notFoundTitle: "Page introuvable",
     notFound: (link: (text: string) => ReactNode) => (
-      <>Il n'y a rien à cette adresse. {link("Retour au départ")}</>
+      <>Il n'y a rien à cette adresse. {link("Aller à l'accueil")}</>
     ),
   },
 };

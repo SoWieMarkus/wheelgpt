@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import {
   ADMIN_PAGE_SIZE,
@@ -8,7 +8,8 @@ import {
   useMe,
 } from "../api/hooks";
 import type { AdminChannel } from "../api/types";
-import { Avatar, ErrorNotice, LiveBadge, Loading, Notice } from "../components/ui";
+import { DeleteChannelDialog } from "../components/DeleteChannelDialog";
+import { Avatar, ErrorNotice, LiveBadge, Skeleton } from "../components/ui";
 import { useI18n } from "../i18n";
 import { formatDate } from "../lib/format";
 import { NotFound } from "./Legal";
@@ -19,7 +20,7 @@ export function Admin() {
   if (me.isPending) {
     return (
       <div className="wrap section">
-        <Loading />
+        <Skeleton head rows={12} />
       </div>
     );
   }
@@ -59,7 +60,6 @@ function AdminChannels({ ownId }: { ownId: string }) {
   return (
     <div className="wrap section admin">
       <h1>{t.admin.title}</h1>
-      <p className="muted">{t.admin.intro}</p>
 
       <form
         className="board-search"
@@ -90,18 +90,18 @@ function AdminChannels({ ownId }: { ownId: string }) {
         list.error ? (
           <ErrorNotice error={list.error} retry={() => void list.refetch()} />
         ) : (
-          <Loading />
+          <Skeleton rows={12} />
         )
       ) : list.data.items.length === 0 ? (
-        <Notice>{t.admin.none}</Notice>
+        <p className="muted">{t.admin.none}</p>
       ) : (
         <>
-          <p className="muted small">{t.admin.summary(total)}</p>
           <div className="table-scroll">
             <table className="table admin-table">
               <thead>
                 <tr>
                   <th scope="col">{t.admin.channel}</th>
+                  <th scope="col">{t.admin.id}</th>
                   <th scope="col">{t.admin.stream}</th>
                   <th scope="col">{t.admin.chat}</th>
                   <th scope="col">{t.admin.blockVote}</th>
@@ -167,6 +167,7 @@ function ChannelRow({
   onDelete: () => void;
 }) {
   const { t, lang } = useI18n();
+  const liveAction = c.isLive ? t.dashboard.endStream : t.dashboard.goLive;
   return (
     <tr>
       <td>
@@ -177,50 +178,52 @@ function ChannelRow({
             <br />
             <a className="muted small" href={`https://twitch.tv/${c.login}`}>
               {c.login}
-            </a>{" "}
-            <span className="muted small">· {c.id}</span>
+            </a>
           </span>
         </span>
       </td>
       <td>
-        <LiveBadge live={c.isLive} />
+        <code className="plain">{c.id}</code>
+      </td>
+      <td>
+        <span className="admin-table__stream">
+          {c.isLive ? <LiveBadge live /> : <span className="muted small">{t.ui.offline}</span>}
+          <button
+            type="button"
+            className="button button--quiet button--icon"
+            disabled={busy}
+            onClick={onLive}
+            aria-label={liveAction}
+            title={`${liveAction}. ${t.admin.liveHelp}`}
+          >
+            <Icon path={c.isLive ? STOP : PLAY} />
+          </button>
+        </span>
       </td>
       <td>
         <span className="admin-table__status">
           <span className="status-line small">
             <span className={`dot dot--${c.chatSubscription}`} aria-hidden="true" />
-            {t.dashboard.chatStatus[c.chatSubscription] ?? c.chatSubscription}
+            {t.admin.chatStatus[c.chatSubscription] ?? c.chatSubscription}
           </span>
           {!c.authorizedAt && <span className="muted small">{t.admin.legacy}</span>}
         </span>
       </td>
-      <td>{c.blockVoteConnected ? t.admin.yes : "–"}</td>
+      <td>{c.blockVoteConnected ? t.admin.yes : t.admin.no}</td>
       <td>{c.public ? t.admin.yes : t.admin.no}</td>
       <td className="muted small">{formatDate(c.createdAt, lang, false)}</td>
       <td>
-        <span className="row admin-table__actions">
+        {!own && (
           <button
             type="button"
-            className="button button--secondary button--icon"
-            disabled={busy}
-            onClick={onLive}
-            aria-label={c.isLive ? t.dashboard.endStream : t.dashboard.goLive}
-            title={c.isLive ? t.dashboard.endStream : t.dashboard.goLive}
+            className="button button--quiet button--icon"
+            onClick={onDelete}
+            aria-label={t.admin.delete}
+            title={t.admin.delete}
           >
-            <Icon path={c.isLive ? STOP : PLAY} />
+            <Icon path={TRASH} />
           </button>
-          {!own && (
-            <button
-              type="button"
-              className="button button--danger button--icon"
-              onClick={onDelete}
-              aria-label={t.admin.delete}
-              title={t.admin.delete}
-            >
-              <Icon path={TRASH} />
-            </button>
-          )}
-        </span>
+        )}
       </td>
     </tr>
   );
@@ -249,62 +252,16 @@ function Icon({ path }: { path: string }) {
 }
 
 function DeleteChannel({ channel, onDone }: { channel: AdminChannel; onDone: () => void }) {
-  const [confirmText, setConfirmText] = useState("");
   const remove = useAdminDeleteChannel();
   const { t } = useI18n();
-  const ref = useRef<HTMLDialogElement>(null);
-
-  // Modal: dims the page, traps focus, Escape fires "close". Unmounting removes it.
-  useEffect(() => {
-    const dialog = ref.current;
-    if (!dialog) return;
-    if (!dialog.open) dialog.showModal();
-    // a click on the backdrop lands on the dialog element itself
-    const onBackdrop = (e: MouseEvent) => {
-      if (e.target === dialog) dialog.close();
-    };
-    dialog.addEventListener("click", onBackdrop);
-    return () => dialog.removeEventListener("click", onBackdrop);
-  }, []);
-
   return (
-    <dialog ref={ref} className="dialog" aria-labelledby="admin-delete-title" onClose={onDone}>
-      <div className="dialog__body">
-        <h2 id="admin-delete-title" className="dialog__title">
-          {t.admin.deleteTitle(channel.displayName)}
-        </h2>
-        <p className="small">{t.dashboard.typeToConfirm(<strong>{channel.login}</strong>)}</p>
-        <form
-          className="row"
-          onSubmit={(e) => {
-            e.preventDefault();
-            remove.mutate(channel.id, { onSuccess: onDone });
-          }}
-        >
-          <label className="visually-hidden" htmlFor="admin-confirm-delete">
-            {t.dashboard.channelName}
-          </label>
-          <input
-            id="admin-confirm-delete"
-            value={confirmText}
-            onChange={(e) => setConfirmText(e.currentTarget.value)}
-            autoComplete="off"
-            autoFocus
-            placeholder={channel.login}
-          />
-          <button
-            type="submit"
-            className="button button--danger"
-            disabled={confirmText !== channel.login || remove.isPending}
-          >
-            {t.dashboard.deleteAll}
-          </button>
-          <button type="button" className="button button--secondary" onClick={onDone}>
-            {t.admin.cancel}
-          </button>
-        </form>
-        {remove.error && <ErrorNotice error={remove.error} />}
-      </div>
-    </dialog>
+    <DeleteChannelDialog
+      title={t.admin.deleteTitle(channel.displayName)}
+      login={channel.login}
+      pending={remove.isPending}
+      error={remove.error}
+      onDelete={() => remove.mutate(channel.id, { onSuccess: onDone })}
+      onClose={onDone}
+    />
   );
 }

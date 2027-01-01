@@ -13,22 +13,24 @@ import {
   usePluginToken,
   useUpdateSettings,
 } from "../api/hooks";
-import type { BotConnection, Channel, Settings } from "../api/types";
-import { Avatar, CopyField, ErrorNotice, LiveBadge, Loading, Notice } from "../components/ui";
+import type { BotConnection, Channel, Me, Settings } from "../api/types";
+import { DeleteChannelDialog } from "../components/DeleteChannelDialog";
+import {
+  Avatar,
+  CopyField,
+  ErrorNotice,
+  Help,
+  LiveBadge,
+  Notice,
+  Skeleton,
+} from "../components/ui";
 import { useI18n } from "../i18n";
 import { formatDate } from "../lib/format";
 
 export function Dashboard() {
   const me = useMe();
-  const { t } = useI18n();
 
-  if (me.isPending) {
-    return (
-      <div className="wrap section">
-        <Loading />
-      </div>
-    );
-  }
+  if (me.isPending) return <DashboardSkeleton />;
   if (me.error) {
     return (
       <div className="wrap section">
@@ -38,36 +40,46 @@ export function Dashboard() {
   }
   if (!me.data) return <LoggedOut />;
 
-  const { channel, bot, settings, devMode, admin } = me.data;
+  return <Sections me={me.data} />;
+}
+
+function DashboardSkeleton() {
+  return (
+    <div className="wrap dashboard">
+      <Skeleton head rows={10} />
+    </div>
+  );
+}
+
+function Sections({ me }: { me: Me }) {
+  const { channel, bot, settings, devMode, admin } = me;
+  const token = usePluginToken();
+  const blockVote = useBlockVote();
+  const { t } = useI18n();
+
+  if (token.isPending || blockVote.isPending) return <DashboardSkeleton />;
+
   return (
     <div className="wrap dashboard">
       <header className="dash-head">
         <Avatar src={channel.profileImage} name={channel.displayName} size={64} />
         <div>
           <h1>{channel.displayName}</h1>
-          <p className="muted">
-            <LiveBadge live={channel.isLive} /> ·{" "}
-            <Link to={`/c/${channel.login}`}>{t.dashboard.publicBoard}</Link> ·{" "}
-            <a href={`https://twitch.tv/${channel.login}`}>twitch.tv/{channel.login}</a>
-            {admin && (
-              <>
-                {" "}
-                · <Link to="/admin">{t.admin.dashboardLink}</Link>
-              </>
-            )}
+          <p className="links">
+            <LiveBadge live={channel.isLive} />
+            <Link to={`/c/${channel.login}`}>{t.dashboard.publicBoard}</Link>
+            {admin && <Link to="/admin">{t.admin.title}</Link>}
           </p>
         </div>
         <LogoutButton />
       </header>
 
-      <div className="dash-sections">
-        {devMode && <DevMode channel={channel} />}
-        <BotSection bot={bot} />
-        <TokenSection />
-        <BlockVoteSection />
-        <SettingsSection settings={settings} />
-        <DangerZone login={channel.login} />
-      </div>
+      {devMode && <DevMode channel={channel} />}
+      <BotSection bot={bot} />
+      <TokenSection />
+      <BlockVoteSection />
+      <SettingsSection settings={settings} />
+      <RemoveSection login={channel.login} />
     </div>
   );
 }
@@ -103,18 +115,18 @@ function LogoutButton() {
 
 /** One row of the dashboard: what it is on the left, the controls on the right. */
 function Section({
+  id,
   title,
   intro,
-  tone,
   children,
 }: {
+  id?: string;
   title: string;
   intro?: ReactNode;
-  tone?: "dev" | "danger";
   children: ReactNode;
 }) {
   return (
-    <section className={`dash-section${tone ? ` dash-section--${tone}` : ""}`} aria-label={title}>
+    <section id={id} className="dash-section" aria-label={title}>
       <div className="dash-section__about">
         <h2>{title}</h2>
         {intro && <p>{intro}</p>}
@@ -128,18 +140,11 @@ function DevMode({ channel }: { channel: Channel }) {
   const live = useLiveSwitch();
   const { t } = useI18n();
   return (
-    <Section title={t.dashboard.devTitle} tone="dev" intro={t.dashboard.devIntro}>
-      <p className="status-line">
-        <span className={`dot dot--${channel.isLive ? "live" : "disabled"}`} aria-hidden="true" />
-        {channel.isLive ? t.dashboard.devLive : t.dashboard.devOffline}
-      </p>
-      <p className="muted small">
-        {channel.isLive ? t.dashboard.devLiveHelp : t.dashboard.devOfflineHelp}
-      </p>
+    <Section title={t.dashboard.devTitle} intro={t.dashboard.devIntro}>
       {live.error && <ErrorNotice error={live.error} />}
       <button
         type="button"
-        className={`button${channel.isLive ? " button--secondary" : ""}`}
+        className="button button--secondary"
         disabled={live.isPending}
         onClick={() => live.mutate(!channel.isLive)}
       >
@@ -159,7 +164,7 @@ function BotSection({ bot }: { bot: BotConnection }) {
   const { t } = useI18n();
 
   return (
-    <Section title={t.dashboard.botTitle} intro={t.dashboard.botIntro}>
+    <Section title={t.dashboard.botTitle}>
       <p className="status-line">
         <span className={`dot dot--${status}`} aria-hidden="true" />
         {t.dashboard.chatStatus[status] ?? status}
@@ -169,9 +174,7 @@ function BotSection({ bot }: { bot: BotConnection }) {
       )}
       {status === "unknown" && <p className="muted small">{t.dashboard.tryAgainLater}</p>}
       {bot.enabled && bot.chatSubscription === "needs_authorization" && (
-        <Notice tone="warn" title={t.dashboard.oneMoreStep}>
-          {t.dashboard.needsAuth(<code>/mod wheelgpt</code>, relogin)}
-        </Notice>
+        <Notice tone="warn">{t.dashboard.needsAuth(<code>/mod wheelgpt</code>, relogin)}</Notice>
       )}
       {!bot.authorized && bot.chatSubscription !== "needs_authorization" && (
         <p className="muted small">{t.dashboard.legacyAuth(relogin)}</p>
@@ -210,20 +213,16 @@ function TokenSection() {
           <CopyField label={t.dashboard.newToken} value={create.data.token} secret />
           <p className="muted small">{t.dashboard.copyNow}</p>
         </>
-      ) : info.isPending ? (
-        <Loading />
       ) : exists ? (
         <p className="muted small">
-          {t.dashboard.tokenCreated(
-            info.data?.createdAt ? formatDate(info.data.createdAt, lang) : "",
-            info.data?.lastUsedAt ? formatDate(info.data.lastUsedAt, lang) : undefined,
-          )}
+          {info.data?.lastUsedAt
+            ? t.dashboard.tokenLastUsed(formatDate(info.data.lastUsedAt, lang))
+            : t.dashboard.tokenUnused}
         </p>
       ) : legacy ? (
         <p className="muted small">{t.dashboard.legacyToken}</p>
-      ) : (
-        <p className="muted small">{t.dashboard.noToken}</p>
-      )}
+      ) : null}
+      {info.error && <ErrorNotice error={info.error} retry={() => void info.refetch()} />}
       {create.error && <ErrorNotice error={create.error} />}
       <button
         type="button"
@@ -244,22 +243,20 @@ const blockVoteDot: Record<string, string> = {
   ready: "enabled",
   missing_scope: "needs_authorization",
   not_affiliate: "off",
-  unavailable: "disabled",
 };
 
 function BlockVoteSection() {
   const grant = useBlockVote();
   const disconnect = useDisconnectBlockVote();
   const { t } = useI18n();
-  const justConnected =
-    new URLSearchParams(window.location.search).get("blockVote") === "connected";
   const status = grant.data?.status ?? "";
 
+  // This server has no block votes, so there is nothing to set up.
+  if (status === "unavailable") return null;
+
   return (
-    <Section title={t.dashboard.blockVoteTitle} intro={t.dashboard.blockVoteIntro}>
-      {grant.isPending ? (
-        <Loading />
-      ) : grant.error ? (
+    <Section id="block-vote" title={t.dashboard.blockVoteTitle} intro={t.dashboard.blockVoteIntro}>
+      {grant.error ? (
         <ErrorNotice error={grant.error} retry={() => void grant.refetch()} />
       ) : (
         <>
@@ -267,32 +264,19 @@ function BlockVoteSection() {
             <span className={`dot dot--${blockVoteDot[status] ?? "disabled"}`} aria-hidden="true" />
             {t.dashboard.blockVoteStatus[status] ?? status}
           </p>
-          {status === "ready" && justConnected && (
-            <Notice tone="ok" title={t.dashboard.blockVoteConnectedTitle}>
-              {t.dashboard.blockVoteConnected}
-            </Notice>
-          )}
-          {status === "missing_scope" && (
-            <Notice tone="warn" title={t.dashboard.blockVoteNeedsPermissionTitle}>
-              {t.dashboard.blockVoteNeedsPermission}
-            </Notice>
-          )}
-          {status === "not_affiliate" && (
-            <p className="muted small">{t.dashboard.blockVoteNotAffiliate}</p>
-          )}
-          {status === "unavailable" && (
-            <p className="muted small">{t.dashboard.blockVoteUnavailable}</p>
+          {t.dashboard.blockVoteHelp[status] && (
+            <p className="muted small">{t.dashboard.blockVoteHelp[status]}</p>
           )}
           {disconnect.error && <ErrorNotice error={disconnect.error} />}
           <div className="row">
             {(status === "missing_scope" || status === "not_affiliate") && (
-              <a href={blockVoteConnectUrl} className="button button--twitch">
+              <a href={blockVoteConnectUrl} className="button button--secondary">
                 {status === "missing_scope"
                   ? t.dashboard.blockVoteConnect
                   : t.dashboard.blockVoteReconnect}
               </a>
             )}
-            {grant.data?.connected && status !== "unavailable" && (
+            {grant.data?.connected && (
               <button
                 type="button"
                 className="button button--secondary"
@@ -323,10 +307,13 @@ function SettingsSection({ settings }: { settings: Settings }) {
   };
 
   return (
-    <Section title={t.dashboard.settingsTitle} intro={t.dashboard.settingsIntro}>
+    <Section title={t.dashboard.settingsTitle}>
       <form className="form" onSubmit={submit}>
         <div className="field">
-          <label htmlFor="delay">{t.dashboard.delay}</label>
+          <div className="field__label">
+            <label htmlFor="delay">{t.dashboard.delay}</label>
+            <Help id="delay-help">{t.dashboard.delayHelp}</Help>
+          </div>
           <div className="field__input">
             <input
               id="delay"
@@ -342,14 +329,14 @@ function SettingsSection({ settings }: { settings: Settings }) {
             />
             <span>{t.dashboard.seconds}</span>
           </div>
-          <p id="delay-help" className="field__help">
-            {t.dashboard.delayHelp}
-          </p>
           {fields.guessDelaySeconds && <p className="field__error">{fields.guessDelaySeconds}</p>}
         </div>
 
         <div className="field">
-          <label htmlFor="minage">{t.dashboard.minAge}</label>
+          <div className="field__label">
+            <label htmlFor="minage">{t.dashboard.minAge}</label>
+            <Help id="minage-help">{t.dashboard.minAgeHelp}</Help>
+          </div>
           <div className="field__input">
             <input
               id="minage"
@@ -365,23 +352,21 @@ function SettingsSection({ settings }: { settings: Settings }) {
             />
             <span>{t.dashboard.seconds}</span>
           </div>
-          <p id="minage-help" className="field__help">
-            {t.dashboard.minAgeHelp}
-          </p>
           {fields.guessMinAgeSeconds && <p className="field__error">{fields.guessMinAgeSeconds}</p>}
         </div>
 
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={draft.public}
-            onChange={(e) => setDraft({ ...draft, public: e.currentTarget.checked })}
-          />
-          <span>
-            <strong>{t.dashboard.listPublic}</strong>
-            <span className="field__help">{t.dashboard.listPublicHelp}</span>
-          </span>
-        </label>
+        <div className="field__label">
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={draft.public}
+              onChange={(e) => setDraft({ ...draft, public: e.currentTarget.checked })}
+              aria-describedby="public-help"
+            />
+            {t.dashboard.listPublic}
+          </label>
+          <Help id="public-help">{t.dashboard.listPublicHelp}</Help>
+        </div>
 
         {update.error && Object.keys(fields).length === 0 && <ErrorNotice error={update.error} />}
         <div className="row">
@@ -395,41 +380,30 @@ function SettingsSection({ settings }: { settings: Settings }) {
   );
 }
 
-function DangerZone({ login }: { login: string }) {
-  const [confirmText, setConfirmText] = useState("");
+function RemoveSection({ login }: { login: string }) {
+  const [open, setOpen] = useState(false);
   const remove = useDeleteChannel();
   const navigate = useNavigate();
   const { t } = useI18n();
 
   return (
-    <Section title={t.dashboard.deleteTitle} tone="danger" intro={t.dashboard.deleteIntro}>
-      <p className="small">{t.dashboard.typeToConfirm(<strong>{login}</strong>)}</p>
-      <form
-        className="row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          remove.mutate(undefined, { onSuccess: () => void navigate("/") });
-        }}
-      >
-        <label className="visually-hidden" htmlFor="confirm-delete">
-          {t.dashboard.channelName}
-        </label>
-        <input
-          id="confirm-delete"
-          value={confirmText}
-          onChange={(e) => setConfirmText(e.currentTarget.value)}
-          autoComplete="off"
-          placeholder={login}
-        />
-        <button
-          type="submit"
-          className="button button--danger"
-          disabled={confirmText !== login || remove.isPending}
-        >
+    <>
+      <Section title={t.dashboard.deleteTitle}>
+        <button type="button" className="button button--secondary" onClick={() => setOpen(true)}>
           {t.dashboard.deleteAll}
         </button>
-      </form>
-      {remove.error && <ErrorNotice error={remove.error} />}
-    </Section>
+      </Section>
+      {open && (
+        <DeleteChannelDialog
+          title={t.dashboard.deleteTitle}
+          intro={t.dashboard.deleteIntro}
+          login={login}
+          pending={remove.isPending}
+          error={remove.error}
+          onDelete={() => remove.mutate(undefined, { onSuccess: () => void navigate("/") })}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
   );
 }

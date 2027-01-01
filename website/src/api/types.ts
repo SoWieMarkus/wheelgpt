@@ -8,7 +8,6 @@ export type Me = Schemas.ChannelMeResponse;
 export type Settings = Schemas.ChannelSettingsResponse;
 export type SettingsBody = Schemas.ChannelSettingsBody;
 export type BotConnection = Schemas.ChannelBotResponse;
-export type Stats = Schemas.ChannelStatsResponse;
 export type Command = Schemas.BotCommandResponse;
 export type GameMap = Schemas.IngameMapResponse;
 export type Medals = Schemas.IngameMedals;

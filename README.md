@@ -46,7 +46,7 @@ That's it. Go live, and your viewers can start guessing.
 From the dashboard you can also tune the guessing game:
 
 - **Announcement delay** – wait before posting a PB, so chat doesn't see it before your stream does. Match it to your stream delay.
-- **Last-second guesses** – ignore guesses placed shortly before the PB, so nobody guesses while watching you cross the finish.
+- **Ignore last-second guesses** – skip guesses placed shortly before the PB, so nobody guesses while watching you cross the finish.
 - **Public listing** – show your channel on wheelgpt.dev. Your leaderboard stays reachable by link either way.
 
 ## Features

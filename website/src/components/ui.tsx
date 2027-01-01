@@ -18,10 +18,10 @@ export function Avatar({ src, name, size = 40 }: { src?: string; name: string; s
   return <img className="avatar" src={src} alt="" width={size} height={size} loading="lazy" />;
 }
 
+/** Marks a live channel. Offline is the normal case and shows nothing. */
 export function LiveBadge({ live }: { live: boolean }) {
   const { t } = useI18n();
-  if (!live) return <span className="live live--off">{t.ui.offline}</span>;
-  return <span className="live">{t.ui.live}</span>;
+  return live ? <span className="live">{t.ui.live}</span> : null;
 }
 
 export function Time({ ms, className = "" }: { ms: number; className?: string }) {
@@ -54,11 +54,11 @@ export function Medals({ medals }: { medals: MedalTimes }) {
 }
 
 export function Notice({
-  tone = "info",
+  tone,
   title,
   children,
 }: {
-  tone?: "info" | "warn" | "error" | "ok";
+  tone: "warn" | "error";
   title?: string;
   children: ReactNode;
 }) {
@@ -70,12 +70,43 @@ export function Notice({
   );
 }
 
-export function Loading({ label }: { label?: string }) {
+/** Holds the space of content that is still loading. */
+export function Skeleton({ rows, head = false }: { rows: number; head?: boolean }) {
   const { t } = useI18n();
   return (
-    <p className="loading" aria-live="polite">
-      {label ?? t.ui.loading}
-    </p>
+    <div className="skeleton" role="status" aria-label={t.ui.loading}>
+      {head && <div className="skeleton__head" />}
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="skeleton__row" />
+      ))}
+    </div>
+  );
+}
+
+/** An info button that explains the control next to it on hover or focus. */
+export function Help({ id, children }: { id: string; children: ReactNode }) {
+  const { t } = useI18n();
+  return (
+    <span className="help">
+      <button type="button" className="help__button" aria-label={t.ui.help} aria-describedby={id}>
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 11v5M12 7.5v.01" />
+        </svg>
+      </button>
+      <span id={id} role="tooltip" className="help__text">
+        {children}
+      </span>
+    </span>
   );
 }
 

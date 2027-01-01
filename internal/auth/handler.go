@@ -101,7 +101,7 @@ func (h *Handler) startLogin(w http.ResponseWriter, r *http.Request) {
 //	@Failure		503	{object}	httpx.Problem
 //	@Router			/auth/twitch/block-vote [get]
 func (h *Handler) startBlockVote(w http.ResponseWriter, r *http.Request) {
-	h.redirectToTwitch(w, r, purposeBlockVote, "/dashboard?blockVote=connected")
+	h.redirectToTwitch(w, r, purposeBlockVote, "/dashboard#block-vote")
 }
 
 // finishLogin is the Twitch callback; it sets the session cookie.

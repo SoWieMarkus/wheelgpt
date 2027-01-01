@@ -16,7 +16,6 @@ import type {
   Room,
   Settings,
   SettingsBody,
-  Stats,
   TokenCreated,
   TokenInfo,
 } from "./types";
@@ -26,7 +25,6 @@ export const keys = {
   token: ["me", "plugin-token"] as const,
   blockVote: ["me", "block-vote"] as const,
   commands: ["commands"] as const,
-  stats: ["stats"] as const,
   channels: ["channels"] as const,
   channel: (ref: string) => ["channel", ref] as const,
   map: (ref: string) => ["channel", ref, "map"] as const,
@@ -113,7 +111,11 @@ export function useLiveSwitch() {
 }
 
 export function usePluginToken() {
-  return useQuery({ queryKey: keys.token, queryFn: () => api<TokenInfo>("/me/plugin-token") });
+  return useQuery({
+    queryKey: keys.token,
+    queryFn: () => api<TokenInfo>("/me/plugin-token"),
+    retry: false,
+  });
 }
 
 export function useCreatePluginToken() {
@@ -128,6 +130,7 @@ export function useBlockVote() {
   return useQuery({
     queryKey: keys.blockVote,
     queryFn: () => api<BlockVoteGrant>("/me/block-vote"),
+    retry: false,
   });
 }
 
@@ -145,10 +148,6 @@ export function useCommands() {
     queryFn: () => api<List<Command>>("/commands").then((r) => r.items),
     staleTime: Infinity,
   });
-}
-
-export function useStats() {
-  return useQuery({ queryKey: keys.stats, queryFn: () => api<Stats>("/stats") });
 }
 
 export function useChannels() {
@@ -171,6 +170,7 @@ export function useMap(ref: string) {
   return useQuery({
     queryKey: keys.map(ref),
     queryFn: () => orNull(api<GameMap>(`/channels/${encodeURIComponent(ref)}/map`), 404),
+    retry: false,
   });
 }
 
@@ -179,6 +179,7 @@ export function useRoom(ref: string) {
   return useQuery({
     queryKey: keys.room(ref),
     queryFn: () => orNull(api<Room>(`/channels/${encodeURIComponent(ref)}/room`), 404),
+    retry: false,
   });
 }
 
